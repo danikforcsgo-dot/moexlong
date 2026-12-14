@@ -1,0 +1,32 @@
+# SECURITY (audit §3): ?XTransformPort= must not become an open proxy to every
+# local service. Only the ports this project actually runs are forwarded —
+# anything else answers 403. Keep this list in sync with the running services.
+:81 {
+	@xform_port query XTransformPort=*
+
+	@xform_allowed {
+		query XTransformPort=3000 XTransformPort=3001 XTransformPort=3002 XTransformPort=3003 XTransformPort=3004 XTransformPort=3005 XTransformPort=3030
+	}
+
+	handle @xform_allowed {
+		reverse_proxy localhost:{query.XTransformPort} {
+			header_up Host {host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	handle @xform_port {
+		respond 403
+	}
+
+	handle {
+		reverse_proxy localhost:3000 {
+			header_up Host {host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+}

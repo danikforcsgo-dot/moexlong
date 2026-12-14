@@ -1,0 +1,53 @@
+{
+  "name": "4c-engine-moex-terminal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Торговый терминал 4C Engine для акций Мосбиржи (TQBR): уровни S/R по профилю объёма, свипы, климаксы, сканер watchlist, ML-снимки. Порт Pine Script v6.3.3.",
+  "packageManager": "bun@1.3.14",
+  "scripts": {
+    "dev": "NODE_EXTRA_CA_CERTS=certs/russian-trusted-ca.pem next dev -p 3000 > dev.log 2>&1",
+    "build": "next build && node scripts/copy-standalone.mjs",
+    "start": "node scripts/start-prod.mjs",
+    "lint": "eslint .",
+    "db:push": "prisma db push",
+    "db:generate": "prisma generate",
+    "db:migrate": "echo 'ЗАПРЕЩЕНО: пересоздание БД (инцидент 2026-12-10: миграция стёрла ~268k свечей). Для изменения схемы: cp db/custom.db /tmp/custom-backup-$(date +%s).db && bun run db:push. Никогда: prisma migrate dev/reset, db reset.' && exit 1",
+    "db:reset": "echo 'ЗАПРЕЩЕНО: пересоздание БД (инцидент 2026-12-10: миграция стёрла ~268k свечей). Для изменения схемы: cp db/custom.db /tmp/custom-backup-$(date +%s).db && bun run db:push. Никогда: prisma migrate dev/reset, db reset.' && exit 1",
+    "postinstall": "prisma generate"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.11.1",
+    "@radix-ui/react-dialog": "^1.1.14",
+    "@radix-ui/react-label": "^2.1.7",
+    "@radix-ui/react-popover": "^1.1.14",
+    "@radix-ui/react-scroll-area": "^1.2.9",
+    "@radix-ui/react-select": "^2.2.5",
+    "@radix-ui/react-slider": "^1.3.5",
+    "@radix-ui/react-slot": "^1.2.3",
+    "@radix-ui/react-switch": "^1.2.5",
+    "@radix-ui/react-tabs": "^1.1.12",
+    "@radix-ui/react-toast": "^1.2.14",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "geist": "^1.9.2",
+    "lucide-react": "^0.525.0",
+    "next": "^16.1.1",
+    "prisma": "^6.11.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "socket.io-client": "^4.8.4",
+    "tailwind-merge": "^3.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "bun-types": "^1.3.4",
+    "eslint": "^9",
+    "eslint-config-next": "^16.1.1",
+    "tailwindcss": "^4",
+    "tw-animate-css": "^1.3.5",
+    "typescript": "^5"
+  }
+}
