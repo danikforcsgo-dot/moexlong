@@ -1,0 +1,3648 @@
+{
+ "generatedAt": "2026-12-10T17:44:41.314Z",
+ "source": "t-bank",
+ "range": [
+  "2019-01-01",
+  "2029-01-01"
+ ],
+ "bySymbol": {
+  "moex:SBER": [
+   {
+    "lastBuyDate": "2019-06-12",
+    "recordDate": "2019-06-13",
+    "declaredDate": "2019-04-16",
+    "paymentDate": "2019-06-27",
+    "value": 16,
+    "currency": "RUB",
+    "yieldPct": 6.78,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2020-10-02",
+    "recordDate": "2020-10-05",
+    "declaredDate": "2020-03-17",
+    "paymentDate": "2020-10-19",
+    "value": 18.7,
+    "currency": "RUB",
+    "yieldPct": 8.17,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2021-05-11",
+    "recordDate": "2021-05-12",
+    "declaredDate": "2021-03-19",
+    "paymentDate": "2021-05-26",
+    "value": 18.7,
+    "currency": "RUB",
+    "yieldPct": 5.84,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2023-05-10",
+    "recordDate": "2023-05-11",
+    "declaredDate": "2023-04-21",
+    "paymentDate": "2023-06-16",
+    "value": 25,
+    "currency": "RUB",
+    "yieldPct": 10.46,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-07-10",
+    "recordDate": "2024-07-11",
+    "declaredDate": "2024-07-01",
+    "paymentDate": "2024-07-21",
+    "value": 33.3,
+    "currency": "RUB",
+    "yieldPct": 10.44,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2025-07-17",
+    "recordDate": "2025-07-18",
+    "declaredDate": "2025-07-16",
+    "paymentDate": "2025-08-01",
+    "value": 34.84,
+    "currency": "RUB",
+    "yieldPct": 10.83,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2026-07-17",
+    "recordDate": "2026-07-20",
+    "declaredDate": "2026-07-18",
+    "paymentDate": "2026-08-04",
+    "value": 37.64,
+    "currency": "RUB",
+    "yieldPct": 13.49,
+    "regularity": "Annual"
+   }
+  ],
+  "moex:GAZP": [
+   {
+    "lastBuyDate": "2019-07-17",
+    "recordDate": "2019-07-18",
+    "declaredDate": "2019-06-28",
+    "paymentDate": "2019-08-22",
+    "value": 16.61,
+    "currency": "RUB",
+    "yieldPct": 6.98,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-07-15",
+    "recordDate": "2020-07-16",
+    "declaredDate": "2020-06-26",
+    "paymentDate": "2020-08-20",
+    "value": 15.24,
+    "currency": "RUB",
+    "yieldPct": 7.83,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-07-14",
+    "recordDate": "2021-07-15",
+    "declaredDate": "2021-07-04",
+    "paymentDate": "2021-07-24",
+    "value": 12.55,
+    "currency": "RUB",
+    "yieldPct": 4.26,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2022-10-10",
+    "recordDate": "2022-10-11",
+    "declaredDate": "2022-09-30",
+    "paymentDate": "2022-11-15",
+    "value": 51.03,
+    "currency": "RUB",
+    "yieldPct": 25.34,
+    "regularity": ""
+   }
+  ],
+  "moex:AFLT": [
+   {
+    "lastBuyDate": "2019-07-04",
+    "recordDate": "2019-07-05",
+    "declaredDate": "2019-06-25",
+    "paymentDate": "2019-08-09",
+    "value": 2.6877,
+    "currency": "RUB",
+    "yieldPct": 2.57,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2025-07-17",
+    "recordDate": "2025-07-18",
+    "declaredDate": "2025-07-16",
+    "paymentDate": "2025-08-01",
+    "value": 5.27,
+    "currency": "RUB",
+    "yieldPct": 8.73,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2026-07-16",
+    "recordDate": "2026-07-17",
+    "declaredDate": "2026-07-15",
+    "paymentDate": "2026-07-31",
+    "value": 5.29,
+    "currency": "RUB",
+    "yieldPct": 15.15,
+    "regularity": "Annual"
+   }
+  ],
+  "moex:AFKS": [
+   {
+    "lastBuyDate": "2019-07-17",
+    "recordDate": "2019-07-18",
+    "declaredDate": "2019-06-29",
+    "paymentDate": "2019-08-22",
+    "value": 0.11,
+    "currency": "RUB",
+    "yieldPct": 0.95,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-07-15",
+    "recordDate": "2020-07-16",
+    "declaredDate": "2020-06-27",
+    "paymentDate": "2020-08-20",
+    "value": 0.13,
+    "currency": "RUB",
+    "yieldPct": 0.74,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-07-14",
+    "recordDate": "2021-07-15",
+    "declaredDate": "2021-06-26",
+    "paymentDate": "2021-08-19",
+    "value": 0.31,
+    "currency": "RUB",
+    "yieldPct": 1.01,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-07-18",
+    "recordDate": "2023-07-19",
+    "declaredDate": "2023-07-16",
+    "paymentDate": "2023-08-02",
+    "value": 0.41,
+    "currency": "RUB",
+    "yieldPct": 2.29,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2024-07-16",
+    "recordDate": "2024-07-17",
+    "declaredDate": "2024-06-28",
+    "paymentDate": "2024-08-21",
+    "value": 0.52,
+    "currency": "RUB",
+    "yieldPct": 2.36,
+    "regularity": ""
+   }
+  ],
+  "moex:ALRS": [
+   {
+    "lastBuyDate": "2019-07-12",
+    "recordDate": "2019-07-15",
+    "declaredDate": "2019-06-26",
+    "paymentDate": "2019-08-19",
+    "value": 4.11,
+    "currency": "RUB",
+    "yieldPct": 4.98,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2019-10-11",
+    "recordDate": "2019-10-14",
+    "declaredDate": "2019-09-30",
+    "paymentDate": "2019-11-19",
+    "value": 3.84,
+    "currency": "RUB",
+    "yieldPct": 5.25,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-07-10",
+    "recordDate": "2020-07-13",
+    "declaredDate": "2020-06-24",
+    "paymentDate": "2020-08-17",
+    "value": 2.63,
+    "currency": "RUB",
+    "yieldPct": 3.9699999999999998,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-07-01",
+    "recordDate": "2021-07-04",
+    "declaredDate": "2021-06-16",
+    "paymentDate": "2021-08-06",
+    "value": 9.54,
+    "currency": "RUB",
+    "yieldPct": 7.1,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-10-18",
+    "recordDate": "2021-10-19",
+    "declaredDate": "2021-09-30",
+    "paymentDate": "2021-11-25",
+    "value": 8.79,
+    "currency": "RUB",
+    "yieldPct": 6.37,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-10-17",
+    "recordDate": "2023-10-18",
+    "declaredDate": "2023-10-16",
+    "paymentDate": "2023-11-01",
+    "value": 3.77,
+    "currency": "RUB",
+    "yieldPct": 4.9,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2024-05-30",
+    "recordDate": "2024-05-31",
+    "declaredDate": "2024-05-20",
+    "paymentDate": "2024-07-08",
+    "value": 2.02,
+    "currency": "RUB",
+    "yieldPct": 2.5300000000000002,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-10-17",
+    "recordDate": "2024-10-19",
+    "declaredDate": "2024-10-16",
+    "paymentDate": "2024-11-01",
+    "value": 2.49,
+    "currency": "RUB",
+    "yieldPct": 4.54,
+    "regularity": "Semi-Anl"
+   }
+  ],
+  "moex:BELU": [
+   {
+    "lastBuyDate": "2020-06-11",
+    "recordDate": "2020-06-12",
+    "declaredDate": "2020-06-01",
+    "paymentDate": "2020-07-21",
+    "value": 32,
+    "currency": "RUB",
+    "yieldPct": 2.39,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-10-23",
+    "recordDate": "2020-10-26",
+    "declaredDate": "2020-10-16",
+    "paymentDate": "2020-12-01",
+    "value": 10,
+    "currency": "RUB",
+    "yieldPct": 0.8,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-05-05",
+    "recordDate": "2021-05-06",
+    "declaredDate": "2021-04-22",
+    "paymentDate": "2021-06-11",
+    "value": 90,
+    "currency": "RUB",
+    "yieldPct": 2.49,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-10-01",
+    "recordDate": "2021-10-04",
+    "declaredDate": "2021-09-21",
+    "paymentDate": "2021-11-09",
+    "value": 72.76,
+    "currency": "RUB",
+    "yieldPct": 2.21,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2022-06-16",
+    "recordDate": "2022-06-17",
+    "declaredDate": "2022-06-06",
+    "paymentDate": "2022-07-22",
+    "value": 47.24,
+    "currency": "RUB",
+    "yieldPct": 2.05,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2022-10-12",
+    "recordDate": "2022-10-13",
+    "declaredDate": "2022-10-03",
+    "paymentDate": "2022-11-18",
+    "value": 150,
+    "currency": "RUB",
+    "yieldPct": 5.42,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-01-20",
+    "recordDate": "2023-01-23",
+    "declaredDate": "2023-01-11",
+    "paymentDate": "2023-03-01",
+    "value": 75,
+    "currency": "RUB",
+    "yieldPct": 2.61,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-04-25",
+    "recordDate": "2023-04-26",
+    "declaredDate": "2023-04-15",
+    "paymentDate": "2023-06-05",
+    "value": 400,
+    "currency": "RUB",
+    "yieldPct": 8.52,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-09-28",
+    "recordDate": "2023-09-29",
+    "declaredDate": "2023-09-19",
+    "paymentDate": "2023-10-13",
+    "value": 320,
+    "currency": "RUB",
+    "yieldPct": 5.39,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2023-12-26",
+    "recordDate": "2023-12-27",
+    "declaredDate": "2023-12-16",
+    "paymentDate": "2024-02-08",
+    "value": 135,
+    "currency": "RUB",
+    "yieldPct": 2.52,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-05-10",
+    "recordDate": "2024-05-13",
+    "declaredDate": "2024-04-25",
+    "paymentDate": "2024-06-18",
+    "value": 225,
+    "currency": "RUB",
+    "yieldPct": 3.77,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-10-10",
+    "recordDate": "2024-10-11",
+    "declaredDate": "2024-10-09",
+    "paymentDate": "2024-10-25",
+    "value": 12.5,
+    "currency": "RUB",
+    "yieldPct": 1.94,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2025-06-06",
+    "recordDate": "2025-06-09",
+    "declaredDate": "2025-06-07",
+    "paymentDate": "2025-06-23",
+    "value": 25,
+    "currency": "RUB",
+    "yieldPct": 5.17,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2025-10-16",
+    "recordDate": "2025-10-18",
+    "declaredDate": "2025-10-15",
+    "paymentDate": "2025-10-31",
+    "value": 20,
+    "currency": "RUB",
+    "yieldPct": 5.08,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2026-06-26",
+    "recordDate": "2026-06-29",
+    "declaredDate": "2026-06-27",
+    "paymentDate": "2026-07-14",
+    "value": 10,
+    "currency": "RUB",
+    "yieldPct": 3.95,
+    "regularity": "Irreg"
+   },
+   {
+    "lastBuyDate": "2026-10-09",
+    "recordDate": "2026-10-12",
+    "declaredDate": "2026-10-10",
+    "paymentDate": "2026-10-27",
+    "value": 8,
+    "currency": "RUB",
+    "yieldPct": 3.13,
+    "regularity": "Semi-Anl"
+   }
+  ],
+  "moex:CHMF": [
+   {
+    "lastBuyDate": "2019-05-06",
+    "recordDate": "2019-05-07",
+    "declaredDate": "2019-04-26",
+    "paymentDate": "2019-06-14",
+    "value": 32.08,
+    "currency": "RUB",
+    "yieldPct": 3.04,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2019-06-17",
+    "recordDate": "2019-06-18",
+    "declaredDate": "2019-06-07",
+    "paymentDate": "2019-07-23",
+    "value": 35.43,
+    "currency": "RUB",
+    "yieldPct": 3.16,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2019-09-16",
+    "recordDate": "2019-09-17",
+    "declaredDate": "2019-09-06",
+    "paymentDate": "2019-10-22",
+    "value": 26.72,
+    "currency": "RUB",
+    "yieldPct": 2.64,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2019-12-02",
+    "recordDate": "2019-12-03",
+    "declaredDate": "2019-11-22",
+    "paymentDate": "2020-01-15",
+    "value": 27.47,
+    "currency": "RUB",
+    "yieldPct": 3.03,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-06-15",
+    "recordDate": "2020-06-16",
+    "declaredDate": "2020-06-05",
+    "paymentDate": "2020-07-23",
+    "value": 27.35,
+    "currency": "RUB",
+    "yieldPct": 2.91,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-06-15",
+    "recordDate": "2020-06-16",
+    "declaredDate": "2020-06-05",
+    "paymentDate": "2020-07-23",
+    "value": 26.26,
+    "currency": "RUB",
+    "yieldPct": 2.8,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-09-07",
+    "recordDate": "2020-09-08",
+    "declaredDate": "2020-08-28",
+    "paymentDate": "2020-10-13",
+    "value": 15.44,
+    "currency": "RUB",
+    "yieldPct": 1.6400000000000001,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-12-07",
+    "recordDate": "2020-12-08",
+    "declaredDate": "2020-11-27",
+    "paymentDate": "2021-01-20",
+    "value": 37.34,
+    "currency": "RUB",
+    "yieldPct": 3.15,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-05-31",
+    "recordDate": "2021-06-01",
+    "declaredDate": "2021-05-21",
+    "paymentDate": "2021-07-07",
+    "value": 46.77,
+    "currency": "RUB",
+    "yieldPct": 2.66,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-05-31",
+    "recordDate": "2021-06-01",
+    "declaredDate": "2021-05-21",
+    "paymentDate": "2021-07-07",
+    "value": 36.27,
+    "currency": "RUB",
+    "yieldPct": 2.07,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-09-01",
+    "recordDate": "2021-09-02",
+    "declaredDate": "2021-08-20",
+    "paymentDate": "2021-10-07",
+    "value": 84.45,
+    "currency": "RUB",
+    "yieldPct": 4.91,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-12-13",
+    "recordDate": "2021-12-14",
+    "declaredDate": "2021-12-03",
+    "paymentDate": "2022-01-26",
+    "value": 85.93,
+    "currency": "RUB",
+    "yieldPct": 5.41,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-06-17",
+    "recordDate": "2024-06-18",
+    "declaredDate": "2024-06-07",
+    "paymentDate": "2024-07-23",
+    "value": 191.51,
+    "currency": "RUB",
+    "yieldPct": 10.41,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-06-17",
+    "recordDate": "2024-06-18",
+    "declaredDate": "2024-06-07",
+    "paymentDate": "2024-07-23",
+    "value": 38.3,
+    "currency": "RUB",
+    "yieldPct": 2.08,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-09-09",
+    "recordDate": "2024-09-10",
+    "declaredDate": "2024-08-30",
+    "paymentDate": "2024-10-15",
+    "value": 31.06,
+    "currency": "RUB",
+    "yieldPct": 2.51,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-12-16",
+    "recordDate": "2024-12-17",
+    "declaredDate": "2024-12-15",
+    "paymentDate": "2024-12-31",
+    "value": 49.06,
+    "currency": "RUB",
+    "yieldPct": 4.49,
+    "regularity": "Quarter"
+   }
+  ],
+  "moex:CNRU": [
+   {
+    "lastBuyDate": "2025-12-11",
+    "recordDate": "2025-12-12",
+    "declaredDate": "2025-12-10",
+    "paymentDate": "2025-12-18",
+    "value": 104,
+    "currency": "RUB",
+    "yieldPct": 14.21,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2026-06-19",
+    "recordDate": "2026-06-22",
+    "declaredDate": "2026-06-20",
+    "paymentDate": "2026-06-25",
+    "value": 53,
+    "currency": "RUB",
+    "yieldPct": 8.28,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2026-11-27",
+    "recordDate": "2026-11-30",
+    "declaredDate": "2026-11-27",
+    "paymentDate": "2026-12-07",
+    "value": 33,
+    "currency": "RUB",
+    "yieldPct": 3.66,
+    "regularity": ""
+   }
+  ],
+  "moex:FESH": [],
+  "moex:FLOT": [
+   {
+    "lastBuyDate": "2021-07-02",
+    "recordDate": "2021-07-05",
+    "declaredDate": "2021-06-15",
+    "paymentDate": "2021-08-09",
+    "value": 6.67,
+    "currency": "RUB",
+    "yieldPct": 7.17,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-07-04",
+    "recordDate": "2023-07-05",
+    "declaredDate": "2023-06-15",
+    "paymentDate": "2023-07-19",
+    "value": 4.29,
+    "currency": "RUB",
+    "yieldPct": 4.83,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2024-01-04",
+    "recordDate": "2024-01-07",
+    "declaredDate": "2023-12-18",
+    "paymentDate": "2024-02-12",
+    "value": 6.32,
+    "currency": "RUB",
+    "yieldPct": 4.26,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-07-18",
+    "recordDate": "2024-07-20",
+    "declaredDate": "2024-06-30",
+    "paymentDate": "2024-08-23",
+    "value": 11.27,
+    "currency": "RUB",
+    "yieldPct": 10.11,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2026-07-15",
+    "recordDate": "2026-07-16",
+    "declaredDate": "2026-07-14",
+    "paymentDate": "2026-07-22",
+    "value": 4.87,
+    "currency": "RUB",
+    "yieldPct": 6.8,
+    "regularity": "Irreg"
+   }
+  ],
+  "moex:GMKN": [
+   {
+    "lastBuyDate": "2019-06-20",
+    "recordDate": "2019-06-21",
+    "declaredDate": "2019-06-10",
+    "paymentDate": "2019-07-26",
+    "value": 7.9252,
+    "currency": "RUB",
+    "yieldPct": 5.33,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2019-10-04",
+    "recordDate": "2019-10-07",
+    "declaredDate": "2019-09-26",
+    "paymentDate": "2019-11-12",
+    "value": 8.8393,
+    "currency": "RUB",
+    "yieldPct": 5.32,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2019-12-26",
+    "recordDate": "2019-12-27",
+    "declaredDate": "2019-12-16",
+    "paymentDate": "2020-02-10",
+    "value": 6.0409,
+    "currency": "RUB",
+    "yieldPct": 3.04,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-05-22",
+    "recordDate": "2020-05-25",
+    "declaredDate": "2020-05-13",
+    "paymentDate": "2020-06-30",
+    "value": 5.572,
+    "currency": "RUB",
+    "yieldPct": 2.4699999999999998,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-12-23",
+    "recordDate": "2020-12-24",
+    "declaredDate": "2020-12-10",
+    "paymentDate": "2021-02-05",
+    "value": 6.2335,
+    "currency": "RUB",
+    "yieldPct": 2.62,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-05-31",
+    "recordDate": "2021-06-01",
+    "declaredDate": "2021-05-19",
+    "paymentDate": "2021-07-07",
+    "value": 10.2122,
+    "currency": "RUB",
+    "yieldPct": 3.75,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2022-01-13",
+    "recordDate": "2022-01-14",
+    "declaredDate": "2021-12-27",
+    "paymentDate": "2022-02-18",
+    "value": 15.2317,
+    "currency": "RUB",
+    "yieldPct": 6.33,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2022-06-13",
+    "recordDate": "2022-06-14",
+    "declaredDate": "2022-06-03",
+    "paymentDate": "2022-07-19",
+    "value": 11.6622,
+    "currency": "RUB",
+    "yieldPct": 5.98,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-12-25",
+    "recordDate": "2023-12-26",
+    "declaredDate": "2023-12-07",
+    "paymentDate": "2024-02-07",
+    "value": 9.1533,
+    "currency": "RUB",
+    "yieldPct": 5.34,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2026-10-09",
+    "recordDate": "2026-10-12",
+    "declaredDate": "2026-10-10",
+    "paymentDate": "2026-10-16",
+    "value": 1.85,
+    "currency": "RUB",
+    "yieldPct": 1.6,
+    "regularity": "Semi-Anl"
+   }
+  ],
+  "moex:HYDR": [
+   {
+    "lastBuyDate": "2019-07-08",
+    "recordDate": "2019-07-09",
+    "declaredDate": "2019-02-27",
+    "paymentDate": "2019-07-23",
+    "value": 0.036739,
+    "currency": "RUB",
+    "yieldPct": 5.91,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2020-10-08",
+    "recordDate": "2020-10-10",
+    "declaredDate": "2020-09-08",
+    "paymentDate": "2020-10-23",
+    "value": 0.03568,
+    "currency": "RUB",
+    "yieldPct": 4.71,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2021-07-08",
+    "recordDate": "2021-07-10",
+    "declaredDate": "2021-05-28",
+    "paymentDate": "2021-07-23",
+    "value": 0.053048,
+    "currency": "RUB",
+    "yieldPct": 6.14,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2022-07-07",
+    "recordDate": "2022-07-10",
+    "declaredDate": "2022-06-30",
+    "paymentDate": "2022-08-12",
+    "value": 0.05304937,
+    "currency": "RUB",
+    "yieldPct": 6.59,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2023-07-10",
+    "recordDate": "2023-07-11",
+    "declaredDate": "2023-06-30",
+    "paymentDate": "2023-07-25",
+    "value": 0.0502548,
+    "currency": "RUB",
+    "yieldPct": 6.01,
+    "regularity": "Quarter"
+   }
+  ],
+  "moex:IRAO": [
+   {
+    "lastBuyDate": "2019-05-30",
+    "recordDate": "2019-05-31",
+    "declaredDate": "2019-05-20",
+    "paymentDate": "2019-07-08",
+    "value": 0.171635536,
+    "currency": "RUB",
+    "yieldPct": 4.19,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-05-29",
+    "recordDate": "2020-06-01",
+    "declaredDate": "2020-05-19",
+    "paymentDate": "2020-07-07",
+    "value": 0.196192528,
+    "currency": "RUB",
+    "yieldPct": 3.84,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-06-04",
+    "recordDate": "2021-06-07",
+    "declaredDate": "2021-05-25",
+    "paymentDate": "2021-07-13",
+    "value": 0.180711206,
+    "currency": "RUB",
+    "yieldPct": 3.5,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2022-06-09",
+    "recordDate": "2022-06-10",
+    "declaredDate": "2022-05-30",
+    "paymentDate": "2022-07-15",
+    "value": 0.2365838,
+    "currency": "RUB",
+    "yieldPct": 7.31,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-05-29",
+    "recordDate": "2023-05-30",
+    "declaredDate": "2023-05-19",
+    "paymentDate": "2023-07-04",
+    "value": 0.283655318,
+    "currency": "RUB",
+    "yieldPct": 6.54,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-05-31",
+    "recordDate": "2024-06-03",
+    "declaredDate": "2024-05-22",
+    "paymentDate": "2024-07-09",
+    "value": 0.325999263,
+    "currency": "RUB",
+    "yieldPct": 7.6899999999999995,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2025-06-06",
+    "recordDate": "2025-06-09",
+    "declaredDate": "2025-06-07",
+    "paymentDate": "2025-06-25",
+    "value": 0.353756516,
+    "currency": "RUB",
+    "yieldPct": 9.59,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2026-06-08",
+    "recordDate": "2026-06-09",
+    "declaredDate": "2026-06-07",
+    "paymentDate": "2026-06-24",
+    "value": 0.321425305,
+    "currency": "RUB",
+    "yieldPct": 10.11,
+    "regularity": "Annual"
+   }
+  ],
+  "moex:LKOH": [
+   {
+    "lastBuyDate": "2019-07-08",
+    "recordDate": "2019-07-09",
+    "declaredDate": "2019-04-25",
+    "paymentDate": "2019-07-23",
+    "value": 155,
+    "currency": "RUB",
+    "yieldPct": 2.84,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2019-12-19",
+    "recordDate": "2019-12-20",
+    "declaredDate": "2019-10-16",
+    "paymentDate": "2020-01-09",
+    "value": 192,
+    "currency": "RUB",
+    "yieldPct": 3.07,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2020-07-09",
+    "recordDate": "2020-07-10",
+    "declaredDate": "2020-05-18",
+    "paymentDate": "2020-07-22",
+    "value": 350,
+    "currency": "RUB",
+    "yieldPct": 6.45,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2020-12-17",
+    "recordDate": "2020-12-18",
+    "declaredDate": "2020-10-15",
+    "paymentDate": "2020-12-31",
+    "value": 46,
+    "currency": "RUB",
+    "yieldPct": 0.89,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2021-07-02",
+    "recordDate": "2021-07-05",
+    "declaredDate": "2021-04-21",
+    "paymentDate": "2021-07-14",
+    "value": 213,
+    "currency": "RUB",
+    "yieldPct": 3.04,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2021-12-20",
+    "recordDate": "2021-12-21",
+    "declaredDate": "2021-10-13",
+    "paymentDate": "2022-01-11",
+    "value": 340,
+    "currency": "RUB",
+    "yieldPct": 5.13,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2022-12-20",
+    "recordDate": "2022-12-21",
+    "declaredDate": "2022-12-05",
+    "paymentDate": "2023-01-31",
+    "value": 537,
+    "currency": "RUB",
+    "yieldPct": 11.66,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2022-12-20",
+    "recordDate": "2022-12-21",
+    "declaredDate": "2022-12-05",
+    "paymentDate": "2023-01-31",
+    "value": 256,
+    "currency": "RUB",
+    "yieldPct": 5.5600000000000005,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-06-02",
+    "recordDate": "2023-06-05",
+    "declaredDate": "2023-05-25",
+    "paymentDate": "2023-07-07",
+    "value": 438,
+    "currency": "RUB",
+    "yieldPct": 7.75,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-12-14",
+    "recordDate": "2023-12-17",
+    "declaredDate": "2023-12-05",
+    "paymentDate": "2024-01-26",
+    "value": 447,
+    "currency": "RUB",
+    "yieldPct": 6.35,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-05-06",
+    "recordDate": "2024-05-07",
+    "declaredDate": "2024-04-26",
+    "paymentDate": "2024-06-13",
+    "value": 498,
+    "currency": "RUB",
+    "yieldPct": 6.15,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-12-16",
+    "recordDate": "2024-12-17",
+    "declaredDate": "2024-12-15",
+    "paymentDate": "2024-12-31",
+    "value": 514,
+    "currency": "RUB",
+    "yieldPct": 7.55,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2025-06-02",
+    "recordDate": "2025-06-03",
+    "declaredDate": "2025-06-01",
+    "paymentDate": "2025-06-18",
+    "value": 541,
+    "currency": "RUB",
+    "yieldPct": 8.03,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2026-01-09",
+    "recordDate": "2026-01-12",
+    "declaredDate": "2026-01-10",
+    "paymentDate": "2026-01-22",
+    "value": 397,
+    "currency": "RUB",
+    "yieldPct": 6.8100000000000005,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2026-04-30",
+    "recordDate": "2026-05-04",
+    "declaredDate": "2026-04-29",
+    "paymentDate": "2026-05-19",
+    "value": 278,
+    "currency": "RUB",
+    "yieldPct": 5.12,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2026-12-08",
+    "recordDate": "2026-12-09",
+    "declaredDate": "2026-11-21",
+    "paymentDate": "2026-12-23",
+    "value": 535,
+    "currency": "RUB",
+    "yieldPct": 9.33,
+    "regularity": "Annual"
+   }
+  ],
+  "moex:MAGN": [
+   {
+    "lastBuyDate": "2019-06-10",
+    "recordDate": "2019-06-11",
+    "declaredDate": "2019-02-08",
+    "paymentDate": "2019-06-26",
+    "value": 1.3980000000000001,
+    "currency": "RUB",
+    "yieldPct": 3.07,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2019-06-19",
+    "recordDate": "2019-06-20",
+    "declaredDate": "2019-04-30",
+    "paymentDate": "2019-07-04",
+    "value": 1.488,
+    "currency": "RUB",
+    "yieldPct": 3.17,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2019-10-14",
+    "recordDate": "2019-10-15",
+    "declaredDate": "2019-08-01",
+    "paymentDate": "2019-10-29",
+    "value": 0.69,
+    "currency": "RUB",
+    "yieldPct": 1.83,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2020-01-14",
+    "recordDate": "2020-01-15",
+    "declaredDate": "2019-10-31",
+    "paymentDate": "2020-01-29",
+    "value": 1.65,
+    "currency": "RUB",
+    "yieldPct": 3.7,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2020-06-16",
+    "recordDate": "2020-06-17",
+    "declaredDate": "2020-05-08",
+    "paymentDate": "2020-07-01",
+    "value": 1.5070000000000001,
+    "currency": "RUB",
+    "yieldPct": 3.7199999999999998,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2020-09-22",
+    "recordDate": "2020-09-23",
+    "declaredDate": "2020-07-29",
+    "paymentDate": "2020-10-07",
+    "value": 0.607,
+    "currency": "RUB",
+    "yieldPct": 1.54,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2021-01-13",
+    "recordDate": "2021-01-14",
+    "declaredDate": "2020-10-22",
+    "paymentDate": "2021-01-28",
+    "value": 2.391,
+    "currency": "RUB",
+    "yieldPct": 4.13,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2021-06-16",
+    "recordDate": "2021-06-17",
+    "declaredDate": "2021-04-28",
+    "paymentDate": "2021-07-01",
+    "value": 1.795,
+    "currency": "RUB",
+    "yieldPct": 2.68,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2021-06-16",
+    "recordDate": "2021-06-17",
+    "declaredDate": "2021-02-02",
+    "paymentDate": "2021-07-01",
+    "value": 0.945,
+    "currency": "RUB",
+    "yieldPct": 1.41,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2021-09-24",
+    "recordDate": "2021-09-27",
+    "declaredDate": "2021-07-22",
+    "paymentDate": "2021-10-11",
+    "value": 3.5300000000000002,
+    "currency": "RUB",
+    "yieldPct": 4.54,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2022-01-12",
+    "recordDate": "2022-01-13",
+    "declaredDate": "2021-10-25",
+    "paymentDate": "2022-01-27",
+    "value": 2.6630000000000003,
+    "currency": "RUB",
+    "yieldPct": 3.81,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2024-06-07",
+    "recordDate": "2024-06-10",
+    "declaredDate": "2024-05-30",
+    "paymentDate": "2024-07-16",
+    "value": 2.752,
+    "currency": "RUB",
+    "yieldPct": 4.9,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-10-16",
+    "recordDate": "2024-10-17",
+    "declaredDate": "2024-10-15",
+    "paymentDate": "2024-10-31",
+    "value": 2.4939999999999998,
+    "currency": "RUB",
+    "yieldPct": 5.63,
+    "regularity": "Semi-Anl"
+   }
+  ],
+  "moex:MGNT": [
+   {
+    "lastBuyDate": "2019-06-13",
+    "recordDate": "2019-06-14",
+    "declaredDate": "2019-03-25",
+    "paymentDate": "2019-06-28",
+    "value": 166.78,
+    "currency": "RUB",
+    "yieldPct": 4.41,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2020-01-09",
+    "recordDate": "2020-01-10",
+    "declaredDate": "2019-11-15",
+    "paymentDate": "2020-01-24",
+    "value": 147.19,
+    "currency": "RUB",
+    "yieldPct": 4.3,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2020-06-18",
+    "recordDate": "2020-06-19",
+    "declaredDate": "2020-04-10",
+    "paymentDate": "2020-07-03",
+    "value": 157,
+    "currency": "RUB",
+    "yieldPct": 3.98,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2021-01-07",
+    "recordDate": "2021-01-08",
+    "declaredDate": "2020-11-18",
+    "paymentDate": "2021-01-22",
+    "value": 245.31,
+    "currency": "RUB",
+    "yieldPct": 4.27,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2021-06-24",
+    "recordDate": "2021-06-25",
+    "declaredDate": "2021-04-27",
+    "paymentDate": "2021-07-09",
+    "value": 245.31,
+    "currency": "RUB",
+    "yieldPct": 4.39,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2021-12-30",
+    "recordDate": "2021-12-31",
+    "declaredDate": "2021-11-10",
+    "paymentDate": "2022-01-21",
+    "value": 294.37,
+    "currency": "RUB",
+    "yieldPct": 5.2,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2024-01-10",
+    "recordDate": "2024-01-11",
+    "declaredDate": "2023-12-28",
+    "paymentDate": "2024-02-15",
+    "value": 412.13,
+    "currency": "RUB",
+    "yieldPct": 5.6899999999999995,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-07-12",
+    "recordDate": "2024-07-15",
+    "declaredDate": "2024-06-27",
+    "paymentDate": "2024-08-19",
+    "value": 412.13,
+    "currency": "RUB",
+    "yieldPct": 6.72,
+    "regularity": ""
+   }
+  ],
+  "moex:MOEX": [
+   {
+    "lastBuyDate": "2019-05-13",
+    "recordDate": "2019-05-14",
+    "declaredDate": "2019-04-25",
+    "paymentDate": "2019-06-19",
+    "value": 7.7,
+    "currency": "RUB",
+    "yieldPct": 8.4,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-05-14",
+    "recordDate": "2020-05-15",
+    "declaredDate": "2020-04-28",
+    "paymentDate": "2020-06-22",
+    "value": 7.93,
+    "currency": "RUB",
+    "yieldPct": 6.23,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-05-13",
+    "recordDate": "2021-05-14",
+    "declaredDate": "2021-04-28",
+    "paymentDate": "2021-06-18",
+    "value": 9.45,
+    "currency": "RUB",
+    "yieldPct": 4.99,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-06-15",
+    "recordDate": "2023-06-16",
+    "declaredDate": "2023-06-02",
+    "paymentDate": "2023-07-21",
+    "value": 4.84,
+    "currency": "RUB",
+    "yieldPct": 3.79,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-06-13",
+    "recordDate": "2024-06-14",
+    "declaredDate": "2024-05-31",
+    "paymentDate": "2024-07-19",
+    "value": 17.35,
+    "currency": "RUB",
+    "yieldPct": 6.91,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2025-07-09",
+    "recordDate": "2025-07-10",
+    "declaredDate": "2025-07-08",
+    "paymentDate": "2025-07-24",
+    "value": 26.11,
+    "currency": "RUB",
+    "yieldPct": 13.44,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2026-07-08",
+    "recordDate": "2026-07-09",
+    "declaredDate": "2026-07-07",
+    "paymentDate": "2026-07-23",
+    "value": 19.57,
+    "currency": "RUB",
+    "yieldPct": 12.25,
+    "regularity": "Annual"
+   }
+  ],
+  "moex:MTLR": [],
+  "moex:MTSS": [
+   {
+    "lastBuyDate": "2019-07-08",
+    "recordDate": "2019-07-09",
+    "declaredDate": "2019-06-27",
+    "paymentDate": "2019-08-13",
+    "value": 19.98,
+    "currency": "RUB",
+    "yieldPct": 7.01,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2019-10-11",
+    "recordDate": "2019-10-14",
+    "declaredDate": "2019-09-30",
+    "paymentDate": "2019-11-19",
+    "value": 8.68,
+    "currency": "RUB",
+    "yieldPct": 3.18,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-01-09",
+    "recordDate": "2020-01-10",
+    "declaredDate": "2019-12-30",
+    "paymentDate": "2020-02-14",
+    "value": 13.25,
+    "currency": "RUB",
+    "yieldPct": 4.04,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-07-08",
+    "recordDate": "2020-07-09",
+    "declaredDate": "2020-06-24",
+    "paymentDate": "2020-08-13",
+    "value": 20.57,
+    "currency": "RUB",
+    "yieldPct": 6.08,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-10-09",
+    "recordDate": "2020-10-12",
+    "declaredDate": "2020-09-30",
+    "paymentDate": "2020-11-17",
+    "value": 8.93,
+    "currency": "RUB",
+    "yieldPct": 2.67,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-07-07",
+    "recordDate": "2021-07-08",
+    "declaredDate": "2021-06-23",
+    "paymentDate": "2021-08-12",
+    "value": 26.51,
+    "currency": "RUB",
+    "yieldPct": 7.58,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-10-11",
+    "recordDate": "2021-10-12",
+    "declaredDate": "2021-09-30",
+    "paymentDate": "2021-11-18",
+    "value": 10.55,
+    "currency": "RUB",
+    "yieldPct": 3.21,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2022-07-11",
+    "recordDate": "2022-07-12",
+    "declaredDate": "2022-06-22",
+    "paymentDate": "2022-08-16",
+    "value": 33.85,
+    "currency": "RUB",
+    "yieldPct": 12.31,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-06-28",
+    "recordDate": "2023-06-29",
+    "declaredDate": "2023-06-18",
+    "paymentDate": "2023-07-13",
+    "value": 34.29,
+    "currency": "RUB",
+    "yieldPct": 9.91,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2024-07-15",
+    "recordDate": "2024-07-16",
+    "declaredDate": "2024-07-06",
+    "paymentDate": "2024-07-29",
+    "value": 35,
+    "currency": "RUB",
+    "yieldPct": 12.89,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2025-07-04",
+    "recordDate": "2025-07-07",
+    "declaredDate": "2025-07-05",
+    "paymentDate": "2025-07-21",
+    "value": 35,
+    "currency": "RUB",
+    "yieldPct": 15.21,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2026-07-08",
+    "recordDate": "2026-07-09",
+    "declaredDate": "2026-07-07",
+    "paymentDate": "2026-07-24",
+    "value": 35,
+    "currency": "RUB",
+    "yieldPct": 16.91,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2027-01-15",
+    "recordDate": "2027-01-18",
+    "declaredDate": "2026-11-20",
+    "paymentDate": "2027-02-01",
+    "value": 7,
+    "currency": "RUB",
+    "yieldPct": 4.21,
+    "regularity": ""
+   }
+  ],
+  "moex:NLMK": [
+   {
+    "lastBuyDate": "2019-01-08",
+    "recordDate": "2019-01-09",
+    "declaredDate": "2018-12-21",
+    "paymentDate": "2019-02-13",
+    "value": 6.04,
+    "currency": "RUB",
+    "yieldPct": 3.88,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2019-05-03",
+    "recordDate": "2019-05-06",
+    "declaredDate": "2019-04-19",
+    "paymentDate": "2019-06-13",
+    "value": 5.8,
+    "currency": "RUB",
+    "yieldPct": 3.31,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2019-06-18",
+    "recordDate": "2019-06-19",
+    "declaredDate": "2019-06-07",
+    "paymentDate": "2019-07-24",
+    "value": 7.34,
+    "currency": "RUB",
+    "yieldPct": 4.03,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2019-10-09",
+    "recordDate": "2019-10-10",
+    "declaredDate": "2019-09-27",
+    "paymentDate": "2019-11-15",
+    "value": 3.68,
+    "currency": "RUB",
+    "yieldPct": 2.8,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-01-08",
+    "recordDate": "2020-01-09",
+    "declaredDate": "2019-12-20",
+    "paymentDate": "2020-02-13",
+    "value": 3.22,
+    "currency": "RUB",
+    "yieldPct": 2.27,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-06-08",
+    "recordDate": "2020-06-09",
+    "declaredDate": "2020-05-29",
+    "paymentDate": "2020-07-15",
+    "value": 3.12,
+    "currency": "RUB",
+    "yieldPct": 2.2,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-07-10",
+    "recordDate": "2020-07-13",
+    "declaredDate": "2020-06-30",
+    "paymentDate": "2020-08-17",
+    "value": 3.21,
+    "currency": "RUB",
+    "yieldPct": 2.29,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-10-09",
+    "recordDate": "2020-10-12",
+    "declaredDate": "2020-09-25",
+    "paymentDate": "2020-11-17",
+    "value": 4.75,
+    "currency": "RUB",
+    "yieldPct": 2.7199999999999998,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-12-28",
+    "recordDate": "2020-12-29",
+    "declaredDate": "2020-12-18",
+    "paymentDate": "2021-02-10",
+    "value": 6.43,
+    "currency": "RUB",
+    "yieldPct": 2.87,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-05-10",
+    "recordDate": "2021-05-11",
+    "declaredDate": "2021-04-29",
+    "paymentDate": "2021-06-16",
+    "value": 7.25,
+    "currency": "RUB",
+    "yieldPct": 2.64,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-06-22",
+    "recordDate": "2021-06-23",
+    "declaredDate": "2021-06-11",
+    "paymentDate": "2021-07-28",
+    "value": 7.71,
+    "currency": "RUB",
+    "yieldPct": 2.99,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-09-06",
+    "recordDate": "2021-09-07",
+    "declaredDate": "2021-08-27",
+    "paymentDate": "2021-10-12",
+    "value": 13.62,
+    "currency": "RUB",
+    "yieldPct": 5.53,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-12-06",
+    "recordDate": "2021-12-07",
+    "declaredDate": "2021-11-26",
+    "paymentDate": "2022-01-19",
+    "value": 13.33,
+    "currency": "RUB",
+    "yieldPct": 6.07,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-05-24",
+    "recordDate": "2024-05-27",
+    "declaredDate": "2024-05-14",
+    "paymentDate": "2024-07-02",
+    "value": 25.43,
+    "currency": "RUB",
+    "yieldPct": 9.96,
+    "regularity": ""
+   }
+  ],
+  "moex:NVTK": [
+   {
+    "lastBuyDate": "2019-05-03",
+    "recordDate": "2019-05-06",
+    "declaredDate": "2019-03-19",
+    "paymentDate": "2019-06-13",
+    "value": 16.81,
+    "currency": "RUB",
+    "yieldPct": 1.3900000000000001,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2019-10-09",
+    "recordDate": "2019-10-10",
+    "declaredDate": "2019-08-23",
+    "paymentDate": "2019-10-24",
+    "value": 14.23,
+    "currency": "RUB",
+    "yieldPct": 1.08,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2020-05-07",
+    "recordDate": "2020-05-08",
+    "declaredDate": "2020-03-23",
+    "paymentDate": "2020-05-25",
+    "value": 18.1,
+    "currency": "RUB",
+    "yieldPct": 1.71,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2020-10-09",
+    "recordDate": "2020-10-12",
+    "declaredDate": "2020-08-25",
+    "paymentDate": "2020-10-26",
+    "value": 11.82,
+    "currency": "RUB",
+    "yieldPct": 1.08,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2021-05-06",
+    "recordDate": "2021-05-07",
+    "declaredDate": "2021-03-19",
+    "paymentDate": "2021-05-24",
+    "value": 23.74,
+    "currency": "RUB",
+    "yieldPct": 1.67,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2021-10-08",
+    "recordDate": "2021-10-11",
+    "declaredDate": "2021-08-27",
+    "paymentDate": "2021-10-25",
+    "value": 27.67,
+    "currency": "RUB",
+    "yieldPct": 1.44,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2022-05-04",
+    "recordDate": "2022-05-05",
+    "declaredDate": "2022-03-18",
+    "paymentDate": "2022-05-23",
+    "value": 43.77,
+    "currency": "RUB",
+    "yieldPct": 4.07,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2022-10-06",
+    "recordDate": "2022-10-09",
+    "declaredDate": "2022-09-28",
+    "paymentDate": "2022-11-14",
+    "value": 45,
+    "currency": "RUB",
+    "yieldPct": 4.49,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-05-02",
+    "recordDate": "2023-05-03",
+    "declaredDate": "2023-04-21",
+    "paymentDate": "2023-06-09",
+    "value": 60.58,
+    "currency": "RUB",
+    "yieldPct": 4.55,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-10-09",
+    "recordDate": "2023-10-10",
+    "declaredDate": "2023-09-30",
+    "paymentDate": "2023-10-24",
+    "value": 34.5,
+    "currency": "RUB",
+    "yieldPct": 2,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2024-03-25",
+    "recordDate": "2024-03-26",
+    "declaredDate": "2024-03-15",
+    "paymentDate": "2024-05-02",
+    "value": 44.09,
+    "currency": "RUB",
+    "yieldPct": 3.26,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-10-10",
+    "recordDate": "2024-10-11",
+    "declaredDate": "2024-10-09",
+    "paymentDate": "2024-10-25",
+    "value": 35.5,
+    "currency": "RUB",
+    "yieldPct": 3.65,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2025-04-25",
+    "recordDate": "2025-04-28",
+    "declaredDate": "2025-04-26",
+    "paymentDate": "2025-05-16",
+    "value": 46.65,
+    "currency": "RUB",
+    "yieldPct": 3.74,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2025-10-03",
+    "recordDate": "2025-10-06",
+    "declaredDate": "2025-10-04",
+    "paymentDate": "2025-10-20",
+    "value": 35.5,
+    "currency": "RUB",
+    "yieldPct": 3.17,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2026-04-10",
+    "recordDate": "2026-04-13",
+    "declaredDate": "2026-04-11",
+    "paymentDate": "2026-04-28",
+    "value": 47.23,
+    "currency": "RUB",
+    "yieldPct": 3.79,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2026-10-09",
+    "recordDate": "2026-10-12",
+    "declaredDate": "2026-10-10",
+    "paymentDate": "2026-10-27",
+    "value": 35.5,
+    "currency": "RUB",
+    "yieldPct": 3.36,
+    "regularity": "Semi-Anl"
+   }
+  ],
+  "moex:OZON": [
+   {
+    "lastBuyDate": "2025-12-19",
+    "recordDate": "2025-12-22",
+    "declaredDate": "2025-12-20",
+    "paymentDate": "2025-12-25",
+    "value": 143.55,
+    "currency": "RUB",
+    "yieldPct": 3.39,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2026-05-25",
+    "recordDate": "2026-05-26",
+    "declaredDate": "2026-05-24",
+    "paymentDate": "2026-06-05",
+    "value": 70,
+    "currency": "RUB",
+    "yieldPct": 1.69,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2027-01-11",
+    "recordDate": "2027-01-12",
+    "declaredDate": "2026-11-23",
+    "paymentDate": "2027-01-26",
+    "value": 120,
+    "currency": "RUB",
+    "yieldPct": 3.63,
+    "regularity": ""
+   }
+  ],
+  "moex:PHOR": [
+   {
+    "lastBuyDate": "2019-02-01",
+    "recordDate": "2019-02-04",
+    "declaredDate": "2018-11-22",
+    "paymentDate": "2019-02-18",
+    "value": 72,
+    "currency": "RUB",
+    "yieldPct": 2.79,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2019-06-07",
+    "recordDate": "2019-06-10",
+    "declaredDate": "2019-03-21",
+    "paymentDate": "2019-06-25",
+    "value": 51,
+    "currency": "RUB",
+    "yieldPct": 2.08,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2019-07-09",
+    "recordDate": "2019-07-10",
+    "declaredDate": "2019-05-15",
+    "paymentDate": "2019-07-24",
+    "value": 72,
+    "currency": "RUB",
+    "yieldPct": 2.88,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2019-10-14",
+    "recordDate": "2019-10-15",
+    "declaredDate": "2019-08-27",
+    "paymentDate": "2019-10-29",
+    "value": 54,
+    "currency": "RUB",
+    "yieldPct": 2.16,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2020-02-03",
+    "recordDate": "2020-02-04",
+    "declaredDate": "2019-11-25",
+    "paymentDate": "2020-02-18",
+    "value": 48,
+    "currency": "RUB",
+    "yieldPct": 1.94,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2020-06-01",
+    "recordDate": "2020-06-02",
+    "declaredDate": "2020-02-20",
+    "paymentDate": "2020-06-17",
+    "value": 18,
+    "currency": "RUB",
+    "yieldPct": 0.65,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2020-07-03",
+    "recordDate": "2020-07-06",
+    "declaredDate": "2020-05-13",
+    "paymentDate": "2020-07-20",
+    "value": 78,
+    "currency": "RUB",
+    "yieldPct": 2.9699999999999998,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2020-10-14",
+    "recordDate": "2020-10-15",
+    "declaredDate": "2020-08-27",
+    "paymentDate": "2020-10-29",
+    "value": 33,
+    "currency": "RUB",
+    "yieldPct": 1.16,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2020-12-24",
+    "recordDate": "2020-12-25",
+    "declaredDate": "2020-11-06",
+    "paymentDate": "2021-01-18",
+    "value": 123,
+    "currency": "RUB",
+    "yieldPct": 3.7800000000000002,
+    "regularity": "Irreg"
+   },
+   {
+    "lastBuyDate": "2021-06-04",
+    "recordDate": "2021-06-07",
+    "declaredDate": "2021-04-14",
+    "paymentDate": "2021-06-22",
+    "value": 63,
+    "currency": "RUB",
+    "yieldPct": 1.34,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2021-07-02",
+    "recordDate": "2021-07-05",
+    "declaredDate": "2021-05-20",
+    "paymentDate": "2021-07-19",
+    "value": 105,
+    "currency": "RUB",
+    "yieldPct": 2.16,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2021-09-23",
+    "recordDate": "2021-09-24",
+    "declaredDate": "2021-08-09",
+    "paymentDate": "2021-10-08",
+    "value": 156,
+    "currency": "RUB",
+    "yieldPct": 3.04,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2021-12-17",
+    "recordDate": "2021-12-20",
+    "declaredDate": "2021-11-03",
+    "paymentDate": "2022-01-11",
+    "value": 234,
+    "currency": "RUB",
+    "yieldPct": 3.96,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2022-09-30",
+    "recordDate": "2022-10-03",
+    "declaredDate": "2022-09-21",
+    "paymentDate": "2022-11-08",
+    "value": 780,
+    "currency": "RUB",
+    "yieldPct": 11,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2022-12-16",
+    "recordDate": "2022-12-19",
+    "declaredDate": "2022-12-08",
+    "paymentDate": "2023-01-30",
+    "value": 318,
+    "currency": "RUB",
+    "yieldPct": 5.04,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-04-03",
+    "recordDate": "2023-04-04",
+    "declaredDate": "2023-03-24",
+    "paymentDate": "2023-04-04",
+    "value": 465,
+    "currency": "RUB",
+    "yieldPct": 6.24,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-07-10",
+    "recordDate": "2023-07-11",
+    "declaredDate": "2023-07-08",
+    "paymentDate": "2023-07-25",
+    "value": 264,
+    "currency": "RUB",
+    "yieldPct": 3.57,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2023-12-22",
+    "recordDate": "2023-12-25",
+    "declaredDate": "2023-12-14",
+    "paymentDate": "2024-02-06",
+    "value": 291,
+    "currency": "RUB",
+    "yieldPct": 4.25,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-07-10",
+    "recordDate": "2024-07-11",
+    "declaredDate": "2024-06-30",
+    "paymentDate": "2024-08-15",
+    "value": 294,
+    "currency": "RUB",
+    "yieldPct": 4.99,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-07-10",
+    "recordDate": "2024-07-11",
+    "declaredDate": "2024-06-30",
+    "paymentDate": "2024-08-15",
+    "value": 15,
+    "currency": "RUB",
+    "yieldPct": 0.25,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-09-19",
+    "recordDate": "2024-09-20",
+    "declaredDate": "2024-09-18",
+    "paymentDate": "2024-10-04",
+    "value": 117,
+    "currency": "RUB",
+    "yieldPct": 2.23,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2024-12-19",
+    "recordDate": "2024-12-22",
+    "declaredDate": "2024-12-18",
+    "paymentDate": "2025-01-03",
+    "value": 126,
+    "currency": "RUB",
+    "yieldPct": 2.17,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2025-06-06",
+    "recordDate": "2025-06-09",
+    "declaredDate": "2025-06-07",
+    "paymentDate": "2025-06-23",
+    "value": 87,
+    "currency": "RUB",
+    "yieldPct": 1.33,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2025-09-30",
+    "recordDate": "2025-10-01",
+    "declaredDate": "2025-09-29",
+    "paymentDate": "2025-10-15",
+    "value": 273,
+    "currency": "RUB",
+    "yieldPct": 3.76,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2026-12-10",
+    "recordDate": "2026-12-13",
+    "declaredDate": "2026-12-10",
+    "paymentDate": "2026-12-25",
+    "value": 309,
+    "currency": "RUB",
+    "yieldPct": 6.04,
+    "regularity": "Irreg"
+   }
+  ],
+  "moex:PLZL": [
+   {
+    "lastBuyDate": "2019-05-15",
+    "recordDate": "2019-05-16",
+    "declaredDate": "2019-05-06",
+    "paymentDate": "2019-06-21",
+    "value": 14.362,
+    "currency": "RUB",
+    "yieldPct": 0.29,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2019-10-09",
+    "recordDate": "2019-10-10",
+    "declaredDate": "2019-09-30",
+    "paymentDate": "2019-11-15",
+    "value": 16.298,
+    "currency": "RUB",
+    "yieldPct": 0.21,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-08-27",
+    "recordDate": "2020-08-28",
+    "declaredDate": "2020-08-18",
+    "paymentDate": "2020-10-02",
+    "value": 24.475,
+    "currency": "RUB",
+    "yieldPct": 0.13,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-10-19",
+    "recordDate": "2020-10-20",
+    "declaredDate": "2020-09-30",
+    "paymentDate": "2020-11-25",
+    "value": 24.018,
+    "currency": "RUB",
+    "yieldPct": 0.14,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-06-04",
+    "recordDate": "2021-06-07",
+    "declaredDate": "2021-05-27",
+    "paymentDate": "2021-07-13",
+    "value": 38.715,
+    "currency": "RUB",
+    "yieldPct": 0.24,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-10-08",
+    "recordDate": "2021-10-11",
+    "declaredDate": "2021-09-29",
+    "paymentDate": "2021-11-17",
+    "value": 26.748,
+    "currency": "RUB",
+    "yieldPct": 2.16,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-12-12",
+    "recordDate": "2024-12-13",
+    "declaredDate": "2024-12-11",
+    "paymentDate": "2024-12-27",
+    "value": 130.18,
+    "currency": "RUB",
+    "yieldPct": 8.71,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2025-04-24",
+    "recordDate": "2025-04-25",
+    "declaredDate": "2025-04-23",
+    "paymentDate": "2025-05-09",
+    "value": 73,
+    "currency": "RUB",
+    "yieldPct": 3.81,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2025-10-10",
+    "recordDate": "2025-10-13",
+    "declaredDate": "2025-10-11",
+    "paymentDate": "2025-10-27",
+    "value": 70.85,
+    "currency": "RUB",
+    "yieldPct": 3.03,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2025-12-19",
+    "recordDate": "2025-12-22",
+    "declaredDate": "2025-12-20",
+    "paymentDate": "2025-12-24",
+    "value": 36,
+    "currency": "RUB",
+    "yieldPct": 1.58,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2026-05-15",
+    "recordDate": "2026-05-18",
+    "declaredDate": "2026-05-16",
+    "paymentDate": "2026-05-20",
+    "value": 56.8,
+    "currency": "RUB",
+    "yieldPct": 2.66,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2026-07-10",
+    "recordDate": "2026-07-13",
+    "declaredDate": "2026-07-11",
+    "paymentDate": "2026-07-15",
+    "value": 29.05,
+    "currency": "RUB",
+    "yieldPct": 2.16,
+    "regularity": "Quarter"
+   }
+  ],
+  "moex:POSI": [
+   {
+    "lastBuyDate": "2022-05-05",
+    "recordDate": "2022-05-08",
+    "declaredDate": "2022-04-27",
+    "paymentDate": "2022-06-15",
+    "value": 14.4,
+    "currency": "RUB",
+    "yieldPct": 1.56,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2022-11-11",
+    "recordDate": "2022-11-14",
+    "declaredDate": "2022-11-01",
+    "paymentDate": "2022-12-19",
+    "value": 5.16,
+    "currency": "RUB",
+    "yieldPct": 0.41,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-04-13",
+    "recordDate": "2023-04-16",
+    "declaredDate": "2023-04-05",
+    "paymentDate": "2023-05-24",
+    "value": 37.87,
+    "currency": "RUB",
+    "yieldPct": 2.19,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-05-19",
+    "recordDate": "2023-05-22",
+    "declaredDate": "2023-05-11",
+    "paymentDate": "2023-06-27",
+    "value": 18.94,
+    "currency": "RUB",
+    "yieldPct": 1.1400000000000001,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-11-30",
+    "recordDate": "2023-12-03",
+    "declaredDate": "2023-11-22",
+    "paymentDate": "2024-01-15",
+    "value": 15.8,
+    "currency": "RUB",
+    "yieldPct": 0.75,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-04-18",
+    "recordDate": "2024-04-20",
+    "declaredDate": "2024-04-09",
+    "paymentDate": "2024-05-30",
+    "value": 47.3,
+    "currency": "RUB",
+    "yieldPct": 1.6099999999999999,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-05-23",
+    "recordDate": "2024-05-24",
+    "declaredDate": "2024-05-14",
+    "paymentDate": "2024-07-01",
+    "value": 51.89,
+    "currency": "RUB",
+    "yieldPct": 1.6800000000000002,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2026-05-14",
+    "recordDate": "2026-05-17",
+    "declaredDate": "2026-05-13",
+    "paymentDate": "2026-05-19",
+    "value": 28.08,
+    "currency": "RUB",
+    "yieldPct": 2.71,
+    "regularity": "Quarter"
+   }
+  ],
+  "moex:ROSN": [
+   {
+    "lastBuyDate": "2019-06-14",
+    "recordDate": "2019-06-17",
+    "declaredDate": "2019-04-16",
+    "paymentDate": "2019-07-01",
+    "value": 11.33,
+    "currency": "RUB",
+    "yieldPct": 2.68,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2019-10-10",
+    "recordDate": "2019-10-11",
+    "declaredDate": "2019-08-21",
+    "paymentDate": "2019-10-25",
+    "value": 15.34,
+    "currency": "RUB",
+    "yieldPct": 3.64,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2020-06-12",
+    "recordDate": "2020-06-15",
+    "declaredDate": "2020-04-21",
+    "paymentDate": "2020-06-29",
+    "value": 18.07,
+    "currency": "RUB",
+    "yieldPct": 4.51,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2021-06-14",
+    "recordDate": "2021-06-15",
+    "declaredDate": "2021-04-23",
+    "paymentDate": "2021-06-29",
+    "value": 6.9399999999999995,
+    "currency": "RUB",
+    "yieldPct": 1.29,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2021-10-08",
+    "recordDate": "2021-10-11",
+    "declaredDate": "2021-08-24",
+    "paymentDate": "2021-10-25",
+    "value": 18.03,
+    "currency": "RUB",
+    "yieldPct": 2.8,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2022-07-08",
+    "recordDate": "2022-07-11",
+    "declaredDate": "2022-05-30",
+    "paymentDate": "2022-07-25",
+    "value": 23.63,
+    "currency": "RUB",
+    "yieldPct": 6.39,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2023-01-11",
+    "recordDate": "2023-01-12",
+    "declaredDate": "2022-12-23",
+    "paymentDate": "2023-02-16",
+    "value": 20.39,
+    "currency": "RUB",
+    "yieldPct": 5.57,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-07-10",
+    "recordDate": "2023-07-11",
+    "declaredDate": "2023-07-08",
+    "paymentDate": "2023-07-25",
+    "value": 17.97,
+    "currency": "RUB",
+    "yieldPct": 3.73,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2024-01-10",
+    "recordDate": "2024-01-11",
+    "declaredDate": "2023-12-22",
+    "paymentDate": "2024-02-15",
+    "value": 30.77,
+    "currency": "RUB",
+    "yieldPct": 5.13,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-07-08",
+    "recordDate": "2024-07-09",
+    "declaredDate": "2024-06-28",
+    "paymentDate": "2024-08-13",
+    "value": 29.01,
+    "currency": "RUB",
+    "yieldPct": 5.21,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2025-01-09",
+    "recordDate": "2025-01-10",
+    "declaredDate": "2025-01-08",
+    "paymentDate": "2025-01-24",
+    "value": 36.47,
+    "currency": "RUB",
+    "yieldPct": 6.16,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2025-07-17",
+    "recordDate": "2025-07-20",
+    "declaredDate": "2025-07-16",
+    "paymentDate": "2025-08-01",
+    "value": 14.68,
+    "currency": "RUB",
+    "yieldPct": 3.48,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2026-01-09",
+    "recordDate": "2026-01-12",
+    "declaredDate": "2026-01-10",
+    "paymentDate": "2026-01-27",
+    "value": 11.56,
+    "currency": "RUB",
+    "yieldPct": 2.88,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2026-07-08",
+    "recordDate": "2026-07-09",
+    "declaredDate": "2026-07-07",
+    "paymentDate": "2026-07-24",
+    "value": 2.27,
+    "currency": "RUB",
+    "yieldPct": 0.76,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2027-01-11",
+    "recordDate": "2027-01-12",
+    "declaredDate": "2026-11-09",
+    "paymentDate": "2027-01-26",
+    "value": 9.44,
+    "currency": "RUB",
+    "yieldPct": 2.96,
+    "regularity": ""
+   }
+  ],
+  "moex:RTKM": [
+   {
+    "lastBuyDate": "2019-01-10",
+    "recordDate": "2019-01-13",
+    "declaredDate": "2018-12-24",
+    "paymentDate": "2019-02-15",
+    "value": 2.5,
+    "currency": "RUB",
+    "yieldPct": 3.39,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2019-07-03",
+    "recordDate": "2019-07-04",
+    "declaredDate": "2019-06-14",
+    "paymentDate": "2019-08-08",
+    "value": 2.5,
+    "currency": "RUB",
+    "yieldPct": 3.1,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2020-08-20",
+    "recordDate": "2020-08-21",
+    "declaredDate": "2020-08-07",
+    "paymentDate": "2020-09-25",
+    "value": 5,
+    "currency": "RUB",
+    "yieldPct": 4.92,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2021-07-09",
+    "recordDate": "2021-07-12",
+    "declaredDate": "2021-06-28",
+    "paymentDate": "2021-08-16",
+    "value": 5,
+    "currency": "RUB",
+    "yieldPct": 4.87,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2022-07-19",
+    "recordDate": "2022-07-20",
+    "declaredDate": "2022-06-30",
+    "paymentDate": "2022-08-24",
+    "value": 4.5600000000000005,
+    "currency": "RUB",
+    "yieldPct": 7.04,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-11-30",
+    "recordDate": "2023-12-01",
+    "declaredDate": "2023-11-21",
+    "paymentDate": "2023-12-11",
+    "value": 5.4465,
+    "currency": "RUB",
+    "yieldPct": 6.66,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2024-09-26",
+    "recordDate": "2024-09-27",
+    "declaredDate": "2024-09-25",
+    "paymentDate": "2024-10-11",
+    "value": 6.06,
+    "currency": "RUB",
+    "yieldPct": 7.5600000000000005,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2025-08-12",
+    "recordDate": "2025-08-13",
+    "declaredDate": "2025-08-11",
+    "paymentDate": "2025-08-27",
+    "value": 2.71,
+    "currency": "RUB",
+    "yieldPct": 3.83,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2026-07-17",
+    "recordDate": "2026-07-20",
+    "declaredDate": "2026-07-18",
+    "paymentDate": "2026-08-04",
+    "value": 2.71,
+    "currency": "RUB",
+    "yieldPct": 7,
+    "regularity": "Annual"
+   }
+  ],
+  "moex:RUAL": [
+   {
+    "lastBuyDate": "2022-10-19",
+    "recordDate": "2022-10-20",
+    "declaredDate": "2022-09-30",
+    "paymentDate": "2022-11-25",
+    "value": 0.02,
+    "currency": "USD",
+    "yieldPct": 3.65,
+    "regularity": ""
+   }
+  ],
+  "moex:SIBN": [
+   {
+    "lastBuyDate": "2019-06-28",
+    "recordDate": "2019-07-01",
+    "declaredDate": "2019-04-22",
+    "paymentDate": "2019-07-15",
+    "value": 7.95,
+    "currency": "RUB",
+    "yieldPct": 1.97,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2019-10-17",
+    "recordDate": "2019-10-18",
+    "declaredDate": "2019-08-26",
+    "paymentDate": "2019-11-01",
+    "value": 18.14,
+    "currency": "RUB",
+    "yieldPct": 4.24,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2020-06-25",
+    "recordDate": "2020-06-26",
+    "declaredDate": "2020-04-24",
+    "paymentDate": "2020-07-10",
+    "value": 19.82,
+    "currency": "RUB",
+    "yieldPct": 5.6,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2020-12-28",
+    "recordDate": "2020-12-29",
+    "declaredDate": "2020-11-17",
+    "paymentDate": "2021-01-20",
+    "value": 5,
+    "currency": "RUB",
+    "yieldPct": 1.5699999999999998,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2021-06-24",
+    "recordDate": "2021-06-25",
+    "declaredDate": "2021-05-11",
+    "paymentDate": "2021-07-09",
+    "value": 10,
+    "currency": "RUB",
+    "yieldPct": 2.3,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2021-12-27",
+    "recordDate": "2021-12-28",
+    "declaredDate": "2021-11-15",
+    "paymentDate": "2022-01-19",
+    "value": 40,
+    "currency": "RUB",
+    "yieldPct": 7.12,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2022-07-07",
+    "recordDate": "2022-07-08",
+    "declaredDate": "2022-06-24",
+    "paymentDate": "2022-08-12",
+    "value": 16,
+    "currency": "RUB",
+    "yieldPct": 4.03,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2022-12-29",
+    "recordDate": "2022-12-30",
+    "declaredDate": "2022-12-19",
+    "paymentDate": "2023-02-09",
+    "value": 69.78,
+    "currency": "RUB",
+    "yieldPct": 13.55,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-07-07",
+    "recordDate": "2023-07-10",
+    "declaredDate": "2023-07-05",
+    "paymentDate": "2023-07-24",
+    "value": 12.16,
+    "currency": "RUB",
+    "yieldPct": 2.33,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2023-12-26",
+    "recordDate": "2023-12-27",
+    "declaredDate": "2023-12-25",
+    "paymentDate": "2024-01-10",
+    "value": 82.94,
+    "currency": "RUB",
+    "yieldPct": 9.12,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-07-05",
+    "recordDate": "2024-07-08",
+    "declaredDate": "2024-06-26",
+    "paymentDate": "2024-08-09",
+    "value": 19.49,
+    "currency": "RUB",
+    "yieldPct": 2.84,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-10-11",
+    "recordDate": "2024-10-14",
+    "declaredDate": "2024-10-12",
+    "paymentDate": "2024-10-28",
+    "value": 51.96,
+    "currency": "RUB",
+    "yieldPct": 7.41,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2025-07-07",
+    "recordDate": "2025-07-08",
+    "declaredDate": "2025-07-06",
+    "paymentDate": "2025-07-21",
+    "value": 27.21,
+    "currency": "RUB",
+    "yieldPct": 5.1,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2025-10-10",
+    "recordDate": "2025-10-13",
+    "declaredDate": "2025-10-11",
+    "paymentDate": "2025-10-24",
+    "value": 17.3,
+    "currency": "RUB",
+    "yieldPct": 3.45,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2026-07-03",
+    "recordDate": "2026-07-06",
+    "declaredDate": "2026-07-04",
+    "paymentDate": "2026-07-20",
+    "value": 28.11,
+    "currency": "RUB",
+    "yieldPct": 6.37,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2026-10-12",
+    "recordDate": "2026-10-13",
+    "declaredDate": "2026-10-11",
+    "paymentDate": "2026-10-28",
+    "value": 42.51,
+    "currency": "RUB",
+    "yieldPct": 7.24,
+    "regularity": "Semi-Anl"
+   }
+  ],
+  "moex:SGZH": [
+   {
+    "lastBuyDate": "2022-01-06",
+    "recordDate": "2022-01-08",
+    "declaredDate": "2021-12-29",
+    "paymentDate": "2022-02-11",
+    "value": 0.42,
+    "currency": "RUB",
+    "yieldPct": 3.85,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2022-06-01",
+    "recordDate": "2022-06-02",
+    "declaredDate": "2022-05-21",
+    "paymentDate": "2022-07-08",
+    "value": 0.64,
+    "currency": "RUB",
+    "yieldPct": 7.11,
+    "regularity": ""
+   }
+  ],
+  "moex:SNGS": [
+   {
+    "lastBuyDate": "2019-07-17",
+    "recordDate": "2019-07-18",
+    "declaredDate": "2019-05-17",
+    "paymentDate": "2019-08-01",
+    "value": 0.65,
+    "currency": "RUB",
+    "yieldPct": 2.42,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2020-07-17",
+    "recordDate": "2020-07-20",
+    "declaredDate": "2020-05-20",
+    "paymentDate": "2020-08-03",
+    "value": 0.65,
+    "currency": "RUB",
+    "yieldPct": 1.76,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2021-07-19",
+    "recordDate": "2021-07-20",
+    "declaredDate": "2021-05-19",
+    "paymentDate": "2021-08-03",
+    "value": 0.7,
+    "currency": "RUB",
+    "yieldPct": 2.07,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2022-07-19",
+    "recordDate": "2022-07-20",
+    "declaredDate": "2022-07-01",
+    "paymentDate": "2022-08-03",
+    "value": 0.8,
+    "currency": "RUB",
+    "yieldPct": 3.27,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2023-07-19",
+    "recordDate": "2023-07-20",
+    "declaredDate": "2023-07-17",
+    "paymentDate": "2023-08-03",
+    "value": 0.8,
+    "currency": "RUB",
+    "yieldPct": 2.7,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2024-07-17",
+    "recordDate": "2024-07-18",
+    "declaredDate": "2024-06-28",
+    "paymentDate": "2024-08-22",
+    "value": 0.85,
+    "currency": "RUB",
+    "yieldPct": 3.1,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2025-07-16",
+    "recordDate": "2025-07-17",
+    "declaredDate": "2025-07-15",
+    "paymentDate": "2025-07-31",
+    "value": 0.9,
+    "currency": "RUB",
+    "yieldPct": 4.03,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2026-07-15",
+    "recordDate": "2026-07-16",
+    "declaredDate": "2026-07-14",
+    "paymentDate": "2026-07-31",
+    "value": 0.85,
+    "currency": "RUB",
+    "yieldPct": 5.45,
+    "regularity": "Annual"
+   }
+  ],
+  "moex:SNGSP": [
+   {
+    "lastBuyDate": "2019-07-17",
+    "recordDate": "2019-07-18",
+    "declaredDate": "2019-05-17",
+    "paymentDate": "2019-08-01",
+    "value": 7.62,
+    "currency": "RUB",
+    "yieldPct": 18.16,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2020-07-17",
+    "recordDate": "2020-07-20",
+    "declaredDate": "2020-05-20",
+    "paymentDate": "2020-08-03",
+    "value": 0.97,
+    "currency": "RUB",
+    "yieldPct": 2.69,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2021-07-19",
+    "recordDate": "2021-07-20",
+    "declaredDate": "2021-05-19",
+    "paymentDate": "2021-08-03",
+    "value": 6.72,
+    "currency": "RUB",
+    "yieldPct": 14.68,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2022-07-19",
+    "recordDate": "2022-07-20",
+    "declaredDate": "2022-07-01",
+    "paymentDate": "2022-08-03",
+    "value": 4.73,
+    "currency": "RUB",
+    "yieldPct": 14.28,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2023-07-19",
+    "recordDate": "2023-07-20",
+    "declaredDate": "2023-07-17",
+    "paymentDate": "2023-08-03",
+    "value": 0.8,
+    "currency": "RUB",
+    "yieldPct": 1.8399999999999999,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2024-07-17",
+    "recordDate": "2024-07-18",
+    "declaredDate": "2024-06-28",
+    "paymentDate": "2024-08-22",
+    "value": 12.29,
+    "currency": "RUB",
+    "yieldPct": 19.85,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2025-07-16",
+    "recordDate": "2025-07-17",
+    "declaredDate": "2025-07-15",
+    "paymentDate": "2025-07-31",
+    "value": 8.5,
+    "currency": "RUB",
+    "yieldPct": 16.37,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2026-07-15",
+    "recordDate": "2026-07-16",
+    "declaredDate": "2026-07-14",
+    "paymentDate": "2026-07-31",
+    "value": 0.85,
+    "currency": "RUB",
+    "yieldPct": 2.2800000000000002,
+    "regularity": "Annual"
+   }
+  ],
+  "moex:SPBE": [],
+  "moex:SVCB": [
+   {
+    "lastBuyDate": "2019-01-18",
+    "recordDate": "2019-01-21",
+    "declaredDate": "2019-01-10",
+    "paymentDate": "2019-01-28",
+    "value": 0.16,
+    "currency": "RUB",
+    "yieldPct": null,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2019-05-09",
+    "recordDate": "2019-05-11",
+    "declaredDate": "2019-04-30",
+    "paymentDate": "2019-05-18",
+    "value": 0.05,
+    "currency": "RUB",
+    "yieldPct": null,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2019-06-28",
+    "recordDate": "2019-07-01",
+    "declaredDate": "2019-06-20",
+    "paymentDate": "2019-07-08",
+    "value": 0.08,
+    "currency": "RUB",
+    "yieldPct": null,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2019-09-25",
+    "recordDate": "2019-09-26",
+    "declaredDate": "2019-09-16",
+    "paymentDate": null,
+    "value": 0.11,
+    "currency": "RUB",
+    "yieldPct": null,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2020-01-02",
+    "recordDate": "2020-01-04",
+    "declaredDate": "2019-12-24",
+    "paymentDate": "2020-01-09",
+    "value": 0.11,
+    "currency": "RUB",
+    "yieldPct": null,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2021-02-11",
+    "recordDate": "2021-02-14",
+    "declaredDate": "2021-02-03",
+    "paymentDate": "2021-02-21",
+    "value": 0.27,
+    "currency": "RUB",
+    "yieldPct": null,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2021-07-08",
+    "recordDate": "2021-07-11",
+    "declaredDate": "2021-06-30",
+    "paymentDate": "2021-07-18",
+    "value": 0.06,
+    "currency": "RUB",
+    "yieldPct": null,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2023-11-10",
+    "recordDate": "2023-11-13",
+    "declaredDate": "2023-11-02",
+    "paymentDate": null,
+    "value": 0.25,
+    "currency": "RUB",
+    "yieldPct": null,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2024-07-05",
+    "recordDate": "2024-07-08",
+    "declaredDate": "2024-06-28",
+    "paymentDate": "2024-07-18",
+    "value": 1.1400000000000001,
+    "currency": "RUB",
+    "yieldPct": 6.93,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2025-07-07",
+    "recordDate": "2025-07-08",
+    "declaredDate": "2025-07-06",
+    "paymentDate": "2025-07-22",
+    "value": 0.35,
+    "currency": "RUB",
+    "yieldPct": 2.14,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2026-07-10",
+    "recordDate": "2026-07-13",
+    "declaredDate": "2026-07-11",
+    "paymentDate": "2026-07-16",
+    "value": 0.35,
+    "currency": "RUB",
+    "yieldPct": 3.33,
+    "regularity": "Annual"
+   }
+  ],
+  "moex:T": [
+   {
+    "lastBuyDate": "2019-03-21",
+    "recordDate": "2019-03-22",
+    "declaredDate": "2019-03-12",
+    "paymentDate": "2019-03-27",
+    "value": 0.032,
+    "currency": "USD",
+    "yieldPct": null,
+    "regularity": "Irreg"
+   },
+   {
+    "lastBuyDate": "2019-05-23",
+    "recordDate": "2019-05-24",
+    "declaredDate": "2019-05-15",
+    "paymentDate": "2019-05-30",
+    "value": 0.017,
+    "currency": "USD",
+    "yieldPct": null,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2020-03-26",
+    "recordDate": "2020-03-27",
+    "declaredDate": "2020-03-11",
+    "paymentDate": "2020-04-01",
+    "value": 0.021,
+    "currency": "USD",
+    "yieldPct": 1.69,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2020-05-28",
+    "recordDate": "2020-05-29",
+    "declaredDate": "2020-05-13",
+    "paymentDate": "2020-06-02",
+    "value": 0.014,
+    "currency": "USD",
+    "yieldPct": 0.79,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2020-08-20",
+    "recordDate": "2020-08-21",
+    "declaredDate": "2020-08-06",
+    "paymentDate": "2020-08-26",
+    "value": 0.02,
+    "currency": "USD",
+    "yieldPct": 0.8,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2020-11-26",
+    "recordDate": "2020-11-27",
+    "declaredDate": "2020-11-12",
+    "paymentDate": "2020-12-02",
+    "value": 0.025,
+    "currency": "USD",
+    "yieldPct": 0.82,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2021-03-25",
+    "recordDate": "2021-03-26",
+    "declaredDate": "2021-03-11",
+    "paymentDate": "2021-04-01",
+    "value": 0.024,
+    "currency": "USD",
+    "yieldPct": 0.43,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2024-11-22",
+    "recordDate": "2024-11-25",
+    "declaredDate": "2024-11-23",
+    "paymentDate": "2024-12-09",
+    "value": 9.25,
+    "currency": "RUB",
+    "yieldPct": 3.66,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2025-05-15",
+    "recordDate": "2025-05-16",
+    "declaredDate": "2025-05-14",
+    "paymentDate": "2025-05-22",
+    "value": 3.2,
+    "currency": "RUB",
+    "yieldPct": 1.01,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2025-07-16",
+    "recordDate": "2025-07-17",
+    "declaredDate": "2025-07-15",
+    "paymentDate": "2025-07-21",
+    "value": 3.3,
+    "currency": "RUB",
+    "yieldPct": 1,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2025-10-03",
+    "recordDate": "2025-10-06",
+    "declaredDate": "2025-10-04",
+    "paymentDate": "2025-10-13",
+    "value": 3.5,
+    "currency": "RUB",
+    "yieldPct": 1.16,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2026-01-06",
+    "recordDate": "2026-01-08",
+    "declaredDate": "2026-01-05",
+    "paymentDate": "2026-01-19",
+    "value": 3.6,
+    "currency": "RUB",
+    "yieldPct": 1.1,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2026-05-22",
+    "recordDate": "2026-05-25",
+    "declaredDate": "2026-05-23",
+    "paymentDate": "2026-06-08",
+    "value": 4.5,
+    "currency": "RUB",
+    "yieldPct": 1.44,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2026-08-07",
+    "recordDate": "2026-08-10",
+    "declaredDate": "2026-08-08",
+    "paymentDate": "2026-08-19",
+    "value": 4.6,
+    "currency": "RUB",
+    "yieldPct": 1.65,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2026-10-09",
+    "recordDate": "2026-10-12",
+    "declaredDate": "2026-10-10",
+    "paymentDate": "2026-10-21",
+    "value": 4.7,
+    "currency": "RUB",
+    "yieldPct": 1.77,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2026-12-11",
+    "recordDate": "2026-12-14",
+    "declaredDate": "2026-11-10",
+    "paymentDate": "2026-12-28",
+    "value": 4.8,
+    "currency": "RUB",
+    "yieldPct": 1.67,
+    "regularity": "Quarter"
+   }
+  ],
+  "moex:TATN": [
+   {
+    "lastBuyDate": "2019-01-08",
+    "recordDate": "2019-01-09",
+    "declaredDate": "2018-11-13",
+    "paymentDate": "2019-01-23",
+    "value": 22.26,
+    "currency": "RUB",
+    "yieldPct": 3.02,
+    "regularity": "Irreg"
+   },
+   {
+    "lastBuyDate": "2019-07-04",
+    "recordDate": "2019-07-05",
+    "declaredDate": "2019-04-26",
+    "paymentDate": "2019-07-19",
+    "value": 32.38,
+    "currency": "RUB",
+    "yieldPct": 4.15,
+    "regularity": "Irreg"
+   },
+   {
+    "lastBuyDate": "2019-09-26",
+    "recordDate": "2019-09-27",
+    "declaredDate": "2019-08-06",
+    "paymentDate": "2019-10-11",
+    "value": 40.11,
+    "currency": "RUB",
+    "yieldPct": 5.42,
+    "regularity": "Irreg"
+   },
+   {
+    "lastBuyDate": "2019-12-27",
+    "recordDate": "2019-12-30",
+    "declaredDate": "2019-11-14",
+    "paymentDate": "2020-01-17",
+    "value": 24.36,
+    "currency": "RUB",
+    "yieldPct": 3.09,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2020-10-09",
+    "recordDate": "2020-10-12",
+    "declaredDate": "2020-08-18",
+    "paymentDate": "2020-10-26",
+    "value": 9.94,
+    "currency": "RUB",
+    "yieldPct": 2.13,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2021-07-08",
+    "recordDate": "2021-07-09",
+    "declaredDate": "2021-04-28",
+    "paymentDate": "2021-07-23",
+    "value": 12.3,
+    "currency": "RUB",
+    "yieldPct": 2.29,
+    "regularity": "Irreg"
+   },
+   {
+    "lastBuyDate": "2021-10-11",
+    "recordDate": "2021-10-12",
+    "declaredDate": "2021-08-26",
+    "paymentDate": "2021-10-26",
+    "value": 16.52,
+    "currency": "RUB",
+    "yieldPct": 2.87,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2022-01-07",
+    "recordDate": "2022-01-10",
+    "declaredDate": "2021-11-23",
+    "paymentDate": "2022-01-24",
+    "value": 9.98,
+    "currency": "RUB",
+    "yieldPct": 1.97,
+    "regularity": "Irreg"
+   },
+   {
+    "lastBuyDate": "2022-07-07",
+    "recordDate": "2022-07-08",
+    "declaredDate": "2022-06-23",
+    "paymentDate": "2022-07-22",
+    "value": 16.14,
+    "currency": "RUB",
+    "yieldPct": 3.76,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2022-10-10",
+    "recordDate": "2022-10-11",
+    "declaredDate": "2022-09-22",
+    "paymentDate": "2022-11-16",
+    "value": 32.71,
+    "currency": "RUB",
+    "yieldPct": 8.87,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-01-09",
+    "recordDate": "2023-01-10",
+    "declaredDate": "2022-12-27",
+    "paymentDate": "2023-02-14",
+    "value": 6.86,
+    "currency": "RUB",
+    "yieldPct": 1.96,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-07-10",
+    "recordDate": "2023-07-11",
+    "declaredDate": "2023-07-08",
+    "paymentDate": "2023-07-25",
+    "value": 27.71,
+    "currency": "RUB",
+    "yieldPct": 5.54,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2023-10-10",
+    "recordDate": "2023-10-11",
+    "declaredDate": "2023-10-09",
+    "paymentDate": "2023-10-25",
+    "value": 27.54,
+    "currency": "RUB",
+    "yieldPct": 4.29,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2024-01-08",
+    "recordDate": "2024-01-09",
+    "declaredDate": "2023-12-28",
+    "paymentDate": "2024-02-13",
+    "value": 35.17,
+    "currency": "RUB",
+    "yieldPct": 4.86,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-07-08",
+    "recordDate": "2024-07-09",
+    "declaredDate": "2024-06-14",
+    "paymentDate": "2024-08-13",
+    "value": 25.17,
+    "currency": "RUB",
+    "yieldPct": 3.64,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2024-10-07",
+    "recordDate": "2024-10-08",
+    "declaredDate": "2024-10-06",
+    "paymentDate": "2024-10-22",
+    "value": 38.2,
+    "currency": "RUB",
+    "yieldPct": 5.8,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2025-01-06",
+    "recordDate": "2025-01-08",
+    "declaredDate": "2025-01-06",
+    "paymentDate": "2025-01-23",
+    "value": 17.39,
+    "currency": "RUB",
+    "yieldPct": 2.61,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2025-05-30",
+    "recordDate": "2025-06-02",
+    "declaredDate": "2025-05-31",
+    "paymentDate": "2025-06-16",
+    "value": 43.11,
+    "currency": "RUB",
+    "yieldPct": 6.27,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2025-10-13",
+    "recordDate": "2025-10-14",
+    "declaredDate": "2025-10-12",
+    "paymentDate": "2025-10-28",
+    "value": 14.35,
+    "currency": "RUB",
+    "yieldPct": 2.45,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2026-01-08",
+    "recordDate": "2026-01-11",
+    "declaredDate": "2026-01-07",
+    "paymentDate": "2026-01-26",
+    "value": 8.13,
+    "currency": "RUB",
+    "yieldPct": 1.42,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2026-07-14",
+    "recordDate": "2026-07-15",
+    "declaredDate": "2026-07-13",
+    "paymentDate": "2026-07-30",
+    "value": 11.61,
+    "currency": "RUB",
+    "yieldPct": 2.44,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2026-10-12",
+    "recordDate": "2026-10-13",
+    "declaredDate": "2026-10-11",
+    "paymentDate": "2026-10-28",
+    "value": 32.88,
+    "currency": "RUB",
+    "yieldPct": 5.16,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2027-01-07",
+    "recordDate": "2027-01-10",
+    "declaredDate": "2026-11-23",
+    "paymentDate": "2027-01-22",
+    "value": 31.44,
+    "currency": "RUB",
+    "yieldPct": 5.89,
+    "regularity": "Quarter"
+   }
+  ],
+  "moex:TRNFP": [
+   {
+    "lastBuyDate": "2019-07-18",
+    "recordDate": "2019-07-20",
+    "declaredDate": "2019-07-01",
+    "paymentDate": "2019-08-02",
+    "value": 107.0595,
+    "currency": "RUB",
+    "yieldPct": 6.48,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2020-10-19",
+    "recordDate": "2020-10-20",
+    "declaredDate": "2020-09-29",
+    "paymentDate": "2020-11-03",
+    "value": 116.122,
+    "currency": "RUB",
+    "yieldPct": 8.04,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2021-07-16",
+    "recordDate": "2021-07-19",
+    "declaredDate": "2021-06-29",
+    "paymentDate": "2021-08-23",
+    "value": 92.2428,
+    "currency": "RUB",
+    "yieldPct": 5.2,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2022-07-19",
+    "recordDate": "2022-07-20",
+    "declaredDate": "2022-06-30",
+    "paymentDate": "2022-08-24",
+    "value": 104.9736,
+    "currency": "RUB",
+    "yieldPct": 8.5,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2023-07-19",
+    "recordDate": "2023-07-20",
+    "declaredDate": "2023-07-09",
+    "paymentDate": "2023-08-03",
+    "value": 166.652,
+    "currency": "RUB",
+    "yieldPct": 11.87,
+    "regularity": "Quarter"
+   },
+   {
+    "lastBuyDate": "2024-07-17",
+    "recordDate": "2024-07-18",
+    "declaredDate": "2024-06-28",
+    "paymentDate": "2024-08-22",
+    "value": 177.2,
+    "currency": "RUB",
+    "yieldPct": 12.4,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2025-07-16",
+    "recordDate": "2025-07-17",
+    "declaredDate": "2025-07-15",
+    "paymentDate": "2025-07-31",
+    "value": 198.25,
+    "currency": "RUB",
+    "yieldPct": 13.88,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2026-07-17",
+    "recordDate": "2026-07-20",
+    "declaredDate": "2026-07-18",
+    "paymentDate": "2026-08-04",
+    "value": 204.17,
+    "currency": "RUB",
+    "yieldPct": 17.63,
+    "regularity": "Annual"
+   }
+  ],
+  "moex:VTBR": [
+   {
+    "lastBuyDate": "2019-06-21",
+    "recordDate": "2019-06-24",
+    "declaredDate": "2019-04-24",
+    "paymentDate": "2019-07-26",
+    "value": 5.495,
+    "currency": "RUB",
+    "yieldPct": 2.7199999999999998,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2020-10-02",
+    "recordDate": "2020-10-05",
+    "declaredDate": "2020-08-21",
+    "paymentDate": "2020-10-16",
+    "value": 3.865,
+    "currency": "RUB",
+    "yieldPct": 2.25,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2021-07-14",
+    "recordDate": "2021-07-15",
+    "declaredDate": "2021-04-23",
+    "paymentDate": "2021-07-28",
+    "value": 7,
+    "currency": "RUB",
+    "yieldPct": 2.89,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2025-07-10",
+    "recordDate": "2025-07-11",
+    "declaredDate": "2025-07-09",
+    "paymentDate": "2025-07-25",
+    "value": 25.58,
+    "currency": "RUB",
+    "yieldPct": 27.41,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2026-07-17",
+    "recordDate": "2026-07-20",
+    "declaredDate": "2026-07-18",
+    "paymentDate": "2026-08-04",
+    "value": 9.71,
+    "currency": "RUB",
+    "yieldPct": 16.82,
+    "regularity": "Annual"
+   }
+  ],
+  "moex:VKCO": [],
+  "moex:X5": [
+   {
+    "lastBuyDate": "2025-07-08",
+    "recordDate": "2025-07-09",
+    "declaredDate": "2025-07-07",
+    "paymentDate": "2025-07-23",
+    "value": 648,
+    "currency": "RUB",
+    "yieldPct": 19.18,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2026-01-05",
+    "recordDate": "2026-01-06",
+    "declaredDate": "2026-01-04",
+    "paymentDate": "2026-01-22",
+    "value": 368,
+    "currency": "RUB",
+    "yieldPct": 12.22,
+    "regularity": ""
+   },
+   {
+    "lastBuyDate": "2026-07-06",
+    "recordDate": "2026-07-07",
+    "declaredDate": "2026-07-05",
+    "paymentDate": "2026-07-20",
+    "value": 245,
+    "currency": "RUB",
+    "yieldPct": 11.03,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2026-12-10",
+    "recordDate": "2026-12-11",
+    "declaredDate": "2026-11-06",
+    "paymentDate": "2026-12-25",
+    "value": 204,
+    "currency": "RUB",
+    "yieldPct": 9.18,
+    "regularity": ""
+   }
+  ],
+  "moex:YDEX": [
+   {
+    "lastBuyDate": "2024-09-19",
+    "recordDate": "2024-09-20",
+    "declaredDate": "2024-09-18",
+    "paymentDate": "2024-10-04",
+    "value": 80,
+    "currency": "RUB",
+    "yieldPct": 1.98,
+    "regularity": "Irreg"
+   },
+   {
+    "lastBuyDate": "2025-04-25",
+    "recordDate": "2025-04-28",
+    "declaredDate": "2025-04-26",
+    "paymentDate": "2025-05-12",
+    "value": 80,
+    "currency": "RUB",
+    "yieldPct": 1.8599999999999999,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2025-09-26",
+    "recordDate": "2025-09-29",
+    "declaredDate": "2025-09-27",
+    "paymentDate": "2025-10-02",
+    "value": 80,
+    "currency": "RUB",
+    "yieldPct": 1.96,
+    "regularity": "Semi-Anl"
+   },
+   {
+    "lastBuyDate": "2026-04-24",
+    "recordDate": "2026-04-27",
+    "declaredDate": "2026-04-25",
+    "paymentDate": "2026-04-29",
+    "value": 110,
+    "currency": "RUB",
+    "yieldPct": 2.5300000000000002,
+    "regularity": "Annual"
+   },
+   {
+    "lastBuyDate": "2026-09-18",
+    "recordDate": "2026-09-21",
+    "declaredDate": "2026-09-19",
+    "paymentDate": "2026-09-24",
+    "value": 110,
+    "currency": "RUB",
+    "yieldPct": 2.9699999999999998,
+    "regularity": "Semi-Anl"
+   }
+  ]
+ }
+}
