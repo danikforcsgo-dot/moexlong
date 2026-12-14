@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Cached OHLCV bars. symbolKey = "moex:SBER@1D" (Russian market only)
+model Candle {
+  id       String @id @default(cuid())
+  symbolId String
+  time     Int // unix SECONDS of bar open (Int32-safe; ms at API boundary)
+  open     Float
+  high     Float
+  low      Float
+  close    Float
+  volume   Float
+  // REAL buy/sell volume split (акции) — только T-Bank GetCandles
+  // (volumeBuy/volumeSell). NULL = провайдер разбиение не дал (Finam) —
+  // движок для такого бара остаётся на оценке profAttr.
+  // BigInt (SQLite BIGINT): share-объёмы высокооборотных бумаг (VTBR и др.)
+  // превышают Int32 (2 147 483 647) — фиксированный инцидент чтения
+  // «Value 2967377500 does not fit in an INT column» 2026-12-13.
+  volumeBuy  BigInt?
+  volumeSell BigInt?
+
+  @@unique([symbolId, time])
+  // NOTE: the former @@index([symbolId, time(sort: Asc)]) was removed — it
+  // duplicated the unique index above and doubled write cost on the hottest
+  // table (audit 2-b). The unique constraint already serves range reads.
+}
+
+// Symbol registry / metadata cache (MOEX universe only)
+model SymbolMeta {
+  id          String   @id // symbolKey, e.g. "moex:SBER"
+  universe    String // moex
+  ticker      String
+  name        String
+  currency    String
+  priceStep   Float    @default(0.01)
+  source      String   @default("synthetic") // moex-iss | t-bank | synthetic
+  seed        Int      @default(0) // deterministic generator seed for synthetic symbols
+  lastFetchAt DateTime?
+  lastBarTime Int      @default(0) // unix seconds
+  figi        String   @default("") // T-Bank FIGI mapping (persisted so restarts skip FindInstrument)
+  lot         Int      @default(0) // T-Bank lot size (volume rescaling)
+}
+
+// Watchlist managed in DB
+model WatchItem {
+  id        String   @id @default(cuid())
+  symbolId  String   @unique
+  note      String   @default("")
+  createdAt DateTime @default(now())
+}
+
+// Single-row persisted engine + UI settings
+model AppSettings {
+  id          String   @id @default("default")
+  engine      String // JSON of EngineParams
+  ui          String // JSON of UI prefs (theme accents, toggles)
+  updatedAt   DateTime @updatedAt
+}
+
+// Cached analysis result keyed by params + last bar, so revisits are instant
+model AnalysisCache {
+  id          String   @id // `${symbolId}|${interval}|${hash}|${source}` (suffix added by the analysis route)
+  symbolId    String
+  interval    String
+  paramsHash  String
+  lastBarTime Int // unix seconds
+  result      String // JSON serialized AnalysisResult
+  createdAt   DateTime @default(now())
+
+  @@unique([symbolId, interval, paramsHash])
+}
+
+// Persisted engine event history (breaks, sweeps, climaxes, mega spikes, ...)
+model EngineEvent {
+  id         String   @id @default(cuid())
+  symbolId   String
+  interval   String
+  barTime    Int // unix seconds
+  type       String // BREAK_SUP | BREAK_RES | SWEEP | SNAPBACK_WIN | CLIMAX | MEGA_UP | MEGA_DOWN | MAGNET_HIT_UP | MAGNET_HIT_DN | VFL_ABS | PURGE | REVIVE | FAKE_BRK | SQUEEZE_ON | SQUEEZE_POP | POC_RETURN
+  side       Int      @default(0) // 1 support, -1 resistance, 0 n/a
+  price      Float    @default(0)
+  levelPrice Float    @default(0)
+  score      Float    @default(0)
+  detail     String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([symbolId, barTime(sort: Desc)])
+}
+
+// Auto-monitor signal feed: MEGA_UP (buyer Mega Spike) events detected by the
+// background sweep over the whole universe. id is deterministic
+// ("symbolId|interval|barTime|type") so re-detection is idempotent — a row
+// exists once and createdAt records when the monitor FIRST saw it.
+model SignalEvent {
+  id        String   @id // "moex:SBER|1D|1796592|MEGA_UP"
+  symbolId  String
+  ticker    String
+  interval  String
+  barTime   Int // unix seconds of the signal bar OPEN (exchange MSK time)
+  type      String // MEGA_UP
+  price     Float
+  detail    String
+  createdAt DateTime @default(now())
+
+  @@index([barTime(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+}
+
+// Last-known-good ISS board snapshot, so quotes survive server restarts
+// during MOEX/network outages (stale-while-error across processes)
+model QuoteSnapshot {
+  id        String   @id // "tqbr-board"
+  quotes    String // JSON array of MoexQuote
+  updatedAt DateTime @updatedAt
+}
+
+// Machine-learning state (Vol.SML "наш лад"): serialized learner state that
+// must survive restarts, exactly like AppSettings. One row per learner:
+//   "moex:SBER|1D|ml"  — per-symbol split models + brain + waves
+//   "strategy|1D"      — global strategy win-prob model (learns on MEGA_UP outcomes)
+model MlState {
+  id        String   @id
+  state     String // JSON of the learner state
+  updatedAt DateTime @updatedAt
+}

@@ -1,0 +1,26 @@
+import { Database } from 'bun:sqlite'
+const url = process.env.DATABASE_URL || ''
+const file = url.replace(/^file:/, '').replace(/[?#].*$/, '')
+const db = new Database(file, { readonly: true, timeout: 15_000 })
+db.exec('PRAGMA busy_timeout = 15000')
+const check = (label, sql) => {
+  const rows = db.prepare(sql).all()
+  if (rows.length) console.log(`${label}:`, JSON.stringify(rows.slice(0, 20)))
+}
+console.log('--- non-moex keys check ---')
+check('SymbolMeta', "SELECT id FROM SymbolMeta WHERE id NOT LIKE 'moex:%'")
+check('Candle', "SELECT DISTINCT symbolId FROM Candle WHERE symbolId NOT LIKE 'moex:%'")
+check('WatchItem', "SELECT symbolId FROM WatchItem WHERE symbolId NOT LIKE 'moex:%'")
+check('EngineEvent', "SELECT DISTINCT symbolId FROM EngineEvent WHERE symbolId NOT LIKE 'moex:%'")
+check('AnalysisCache', "SELECT DISTINCT symbolId FROM AnalysisCache WHERE symbolId NOT LIKE 'moex:%'")
+check('SignalEvent', "SELECT DISTINCT symbolId FROM SignalEvent WHERE symbolId NOT LIKE 'moex:%'")
+console.log('--- counts ---')
+for (const t of ['SymbolMeta', 'Candle', 'WatchItem', 'EngineEvent', 'AnalysisCache', 'SignalEvent', 'AppSettings', 'QuoteSnapshot'])
+  console.log(t, db.prepare(`SELECT COUNT(*) c FROM ${t}`).get().c)
+console.log('--- settings row ---')
+console.log(JSON.stringify(db.prepare("SELECT id, updatedAt, length(engine) eng, length(ui) ui FROM AppSettings").all()))
+console.log('--- watchlist ---')
+console.log(JSON.stringify(db.prepare('SELECT symbolId FROM WatchItem ORDER BY createdAt ASC').all().map(r => r.symbolId)))
+console.log('--- integrity ---')
+console.log(JSON.stringify(db.prepare('PRAGMA integrity_check').get()))
+db.close()

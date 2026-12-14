@@ -1,0 +1,12 @@
+{
+  "name": "finam-stream",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Мост Finam Trade API WebSocket (wss://api.finam.ru/ws) → socket.io для терминала 4C Engine. Порт 3005.",
+  "scripts": {
+    "dev": "bun --hot index.ts"
+  },
+  "dependencies": {
+    "socket.io": "^4.8.1"
+  }
+}
