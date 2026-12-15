@@ -26,6 +26,7 @@ async function buildHtf(symbolId: string, params: ReturnType<typeof sanitizePara
     const setRaw = await getCandles(symbolId, '1D', 400)
     // the daily context must stay REAL too — a synthetic daily feed must not
     // leak fabricated trend/POC/levels into an intraday panel (audit, data §2.9)
+    if (setRaw.source.includes('synthetic')) return null
     // Pine barstate.isconfirmed parity: the daily HTF engine replays CONFIRMED
     // closes only — the forming session day must not move trend/POC/levels
     // (audit, engine §1)
