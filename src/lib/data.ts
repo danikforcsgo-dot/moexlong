@@ -549,16 +549,26 @@ async function persistBars(db: import('@prisma/client').PrismaClient, dbKey: str
         volumeBuy: attr.volumeBuy,
         volumeSell: attr.volumeSell,
       })
-    } else if (
-      ex.open !== u.b.open ||
-      ex.high !== u.b.high ||
-      ex.low !== u.b.low ||
-      ex.close !== u.b.close ||
-      ex.volume !== u.b.volume ||
-      (ex.volumeBuy != null ? Number(ex.volumeBuy) : null) !== attr.volumeBuy ||
-      (ex.volumeSell != null ? Number(ex.volumeSell) : null) !== attr.volumeSell
-    ) {
-      staleRows.push({ time: u.time, b: u.b })
+    } else {
+      // сравнение пар строго в BigInt (аудит 2026-12-15): `5n !== 5` всегда
+      // истинно, из-за чего каждая строка с парой считалась «stale» и
+      // перезаписывалась при каждом рефреше (~2000 updateMany впустую)
+      const exBuy = ex.volumeBuy != null ? BigInt(ex.volumeBuy) : null
+      const exSell = ex.volumeSell != null ? BigInt(ex.volumeSell) : null
+      const ohlcvChanged =
+        ex.open !== u.b.open ||
+        ex.high !== u.b.high ||
+        ex.low !== u.b.low ||
+        ex.close !== u.b.close ||
+        ex.volume !== u.b.volume
+      const incomingHasPair = u.b.volumeBuy != null && u.b.volumeSell != null
+      const attrChanged = exBuy !== attr.volumeBuy || exSell !== attr.volumeSell
+      // Ряд переписывается только при реальном изменении OHLCV или когда вход
+      // несёт ВАЛИДНУЮ пару. Финам-рефреш с неизменным OHLCV и без пары не
+      // стирает реальное разбиение T-Bank (аудит 2026-12-15: «stale» срабатывал
+      // на каждом обогащённом баре — пары жили ~1 минуту до следующего
+      // Finam-инжеста, плюс ~2000 лишних updateMany за проход).
+      if (ohlcvChanged || (attrChanged && incomingHasPair)) staleRows.push({ time: u.time, b: u.b })
     }
   }
   if (freshRows.length > 0) {

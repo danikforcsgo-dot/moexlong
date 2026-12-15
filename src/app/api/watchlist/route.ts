@@ -2,11 +2,15 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { findSymbol } from '@/lib/universes'
 import { ensureWatchlistDefaults } from '@/lib/server/settings'
-import { mutatingGuardWithLimit } from '@/lib/server/api-guard'
+import { mutatingGuardWithLimit, readRateLimit } from '@/lib/server/api-guard'
 
 export const dynamic = 'force-dynamic'
 
-export async function GET() {
+export async function GET(req: Request) {
+  // Read-лимит как в /api/symbols (аудит 2026-12-15): ensureWatchlistDefaults
+  // делает upsert в БД — авто-поллинг без лимита долбил SQLite впустую.
+  const limited = readRateLimit(req)
+  if (limited) return limited
   try {
     await ensureWatchlistDefaults()
     const watch = await db.watchItem.findMany({ orderBy: { createdAt: 'asc' } })

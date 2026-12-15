@@ -93,6 +93,8 @@ interface FinamSharedState {
   quotesCache: { at: number; map: Map<string, MoexQuote> } | null
   idxClosesCache: { at: number; data?: { t: number; close: number }[]; error?: Error } | null
   quotesFailKind: '' | 'quota'
+  // партия W1: процессный бюджет 429-ретраев (см. quotaRetryAllowed ниже)
+  quotaRetry: { at: number; count: number } | null
 }
 
 const gFinam = globalThis as unknown as { __finamSharedState?: FinamSharedState }
@@ -111,6 +113,7 @@ const S: FinamSharedState = (gFinam.__finamSharedState ??= {
   quotesCache: null,
   idxClosesCache: null,
   quotesFailKind: '',
+  quotaRetry: null,
 })
 
 // ---------------------------------------------------------------------------
@@ -162,7 +165,115 @@ async function ensureSession(force = false): Promise<string> {
   return S.sessionPromise
 }
 
-async function finamGet(path: string, timeoutMs = 8000): Promise<{ status: number; text: string }> {
+// ---------------------------------------------------------------------------
+// Партия W1: транзиентные ретраи с экспоненциальной паузой. Раньше одиночный
+// сетевой обрыв/5xx валил всю операцию (чанк свечей → streak брейкера;
+// урок партии V: «разовый 429 не должен кешироваться на весь TTL — один
+// ретрай»). Политика:
+//   - 5xx / сеть (timeout, socket, fetch failed): до 2 дополнительных
+//     попыток, экспоненциально 400мс → 1200мс (рост ×3).
+//   - 429 (квота): ОДНА дополнительная попытка через 2500мс, но под
+//     процессным скользящим окном 60с (макс 5 квота-ретраев) — блинк-429 по
+//     всей доске из 41 бумаги не должен удваивать расход уже исчерпанного
+//     окна; сверх бюджета 429 возвращается как есть, свою обработку квоты
+//     (failKind/pause) делает вызывающий код.
+//   - 401/403: здесь НЕ ретраются (re-auth-once уже внутри finamGetOnce).
+// sleep/log инъекционные — scripts/test-party-w.ts тестирует цикл без сети
+// и без реальных пауз.
+// ---------------------------------------------------------------------------
+
+export interface FinamRetryDeps {
+  sleep: (ms: number) => Promise<void>
+  log: (msg: string) => void
+}
+
+const finamRetryDefaults: FinamRetryDeps = {
+  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  log: (msg) => console.warn(msg),
+}
+
+/** Пауза перед повтором: server/network — 400·3^n (400, 1200); квота — 2500.
+ *  attempt — 0-индексированный номер попытки, ПЕРЕД которой ждём. */
+export function finamRetryDelayMs(kind: 'server' | 'network' | 'quota', attempt: number): number {
+  if (kind === 'quota') return 2500
+  return 400 * Math.pow(3, attempt)
+}
+
+/** Транзиентный статус? 'quota' — 429 (своя, бюджетированная политика),
+ *  'server' — 5xx (общая экспоненциальная). 4xx-валидация НЕ транзиентна. */
+export function isFinamTransientStatus(status: number): 'server' | 'quota' | null {
+  if (status === 429) return 'quota'
+  if (status >= 500) return 'server'
+  return null
+}
+
+/** Сетевой/таймаутный обрыв (в отличие от HTTP-статуса — fetch бросает):
+ *  AbortSignal.timeout, обрыв сокета, DNS/connect-ошибки, «fetch failed». */
+export function isFinamNetworkError(e: unknown): boolean {
+  const cause = e instanceof Error ? (e as { cause?: { message?: string } }).cause?.message ?? '' : ''
+  const m = `${e instanceof Error ? e.message : String(e)} ${cause}`
+  return /timeout|socket|network|econn|etimedout|und_err|fetch failed|terminated|aborted/i.test(m)
+}
+
+/** Процессный бюджет квота-ретраев: окно 60с, максимум 5 штук — живёт на
+ *  globalThis рядом с остальным расходом квоты (см. шапку FinamSharedState:
+ *  route-bundle-дублирование модульных let умножало бы бюджет). */
+const QUOTA_RETRY_WINDOW_MS = 60_000
+const QUOTA_RETRY_MAX_PER_WINDOW = 5
+
+function quotaRetryAllowed(): boolean {
+  const q = S.quotaRetry
+  if (!q || Date.now() - q.at >= QUOTA_RETRY_WINDOW_MS) {
+    S.quotaRetry = { at: Date.now(), count: 1 }
+    return true
+  }
+  if (q.count >= QUOTA_RETRY_MAX_PER_WINDOW) return false
+  q.count += 1
+  return true
+}
+
+/** Обёртка транзиентных ретраев вокруг одного GET-запроса. perform отдаёт
+ *  { status, text } без броска на HTTP-статусы (сетевые ошибки бросают). */
+export async function withFinamTransientRetry(
+  perform: () => Promise<{ status: number; text: string }>,
+  deps?: Partial<FinamRetryDeps>,
+): Promise<{ status: number; text: string }> {
+  const { sleep, log } = { ...finamRetryDefaults, ...deps }
+  let attempt = 0
+  for (;;) {
+    let res: { status: number; text: string }
+    try {
+      res = await perform()
+    } catch (e) {
+      if (attempt < 2 && isFinamNetworkError(e)) {
+        const delay = finamRetryDelayMs('network', attempt)
+        log(`[finam] сетевой обрыв (попытка ${attempt + 1}): ${e instanceof Error ? e.message : String(e)} — повтор через ${delay}мс`)
+        await sleep(delay)
+        attempt++
+        continue
+      }
+      throw e
+    }
+    const kind = isFinamTransientStatus(res.status)
+    if (kind === 'server' && attempt < 2) {
+      const delay = finamRetryDelayMs('server', attempt)
+      log(`[finam] HTTP ${res.status} (попытка ${attempt + 1}) — повтор через ${delay}мс`)
+      await sleep(delay)
+      attempt++
+      continue
+    }
+    if (kind === 'quota' && attempt < 1 && quotaRetryAllowed()) {
+      const delay = finamRetryDelayMs('quota', attempt)
+      log(`[finam] HTTP 429 (попытка ${attempt + 1}) — один квота-ретрай через ${delay}мс (бюджет ≤${QUOTA_RETRY_MAX_PER_WINDOW}/60с)`)
+      await sleep(delay)
+      attempt++
+      continue
+    }
+    return res
+  }
+}
+
+async function finamGetOnce(path: string, timeoutMs: number): Promise<{ status: number; text: string }> {
   const jwt = await ensureSession()
   let res = await fetchText(`${API}${path}`, timeoutMs, { Authorization: `Bearer ${jwt}` })
   if (res.status === 401 || res.status === 403) {
@@ -171,6 +282,10 @@ async function finamGet(path: string, timeoutMs = 8000): Promise<{ status: numbe
     res = await fetchText(`${API}${path}`, timeoutMs, { Authorization: `Bearer ${fresh}` })
   }
   return res
+}
+
+async function finamGet(path: string, timeoutMs = 8000): Promise<{ status: number; text: string }> {
+  return withFinamTransientRetry(() => finamGetOnce(path, timeoutMs))
 }
 
 interface FinamErrorBody {
@@ -581,15 +696,11 @@ export async function fetchFinamIndexCloses(days = 110): Promise<{ t: number; cl
     return out
   }
   try {
-    let data: { t: number; close: number }[]
-    try {
-      data = await load()
-    } catch (e) {
-      // один вежливый ретрай на квотный отказ — после него честная деградация
-      if (!/Too Many Requests/.test(e instanceof Error ? e.message : String(e))) throw e
-      await new Promise((r) => setTimeout(r, 1200))
-      data = await load()
-    }
+    // Партия W: отдельный 429-ретрай здесь больше не нужен — finamGet уже
+    // делает ОДИН бюджетированный квота-ретрай (≤5/60с на процесс). Раньше
+    // внешний ретрай поверх него давал до 4 upstream-вызовов за вызов
+    // (аудит 2026-12-15), после — честная деградация.
+    const data = await load()
     S.idxClosesCache = { at: Date.now(), data }
     return data
   } catch (e) {
@@ -1015,7 +1126,7 @@ export async function fetchFinamSessionInfo(): Promise<FinamSessionInfo> {
         expires_at?: string
         readonly?: boolean
         account_ids?: string[]
-        md_permissions?: Array<{ quote_level?: string; delay_minutes?: number; mic?: string }>
+        md_permissions?: Array<{ quote_level?: string; delay_minutes: number; mic: string }>
       }) | null
       if (res.status !== 200 || !body || body.code != null) {
         throw new Error(`Finam session details: HTTP ${res.status} ${body?.message ?? ''}`.trim())
