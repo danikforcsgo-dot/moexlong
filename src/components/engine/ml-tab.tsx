@@ -130,6 +130,8 @@ interface MlStrategy {
   } | null
   /** Партия Q3: пермутационная важность признаков (ΔBrier, сортировка по убыванию). */
   pfi?: { name: string; dBrier: number; brierPerm: number }[] | null
+  /** Партия W3: PSI-дрейф признаков (свежие сигналы vs обучающая библиотека). */
+  psi?: { name: string; psi: number; baseN: number; recentN: number }[] | null
   updatedAtMs: number
 }
 
@@ -728,6 +730,48 @@ function PfiMini({ pfi }: { pfi: NonNullable<MlStrategy['pfi']> }) {
   )
 }
 
+/** Партия W3: PSI-дрейф признаков P(win) — мониторинг дрейфа распределений
+ *  (Population Stability Index, стандартная практика продакшн-ML). ДИАГНОСТИКА,
+ *  не изменение модели: распределение признака у свежих сигналов (последние
+ *  30 строк) сравнивается с обучающей библиотекой (разрешённые строки до
+ *  окна). Децильные бины по базе, PSI = Σ(p−q)ln(p/q) с 0.5-псевдосчётом —
+ *  значения «~». Шкала: <0.1 стабильно, 0.1–0.25 смещение, >0.25 сильный
+ *  сдвиг (признак «перестал быть похож на обучение» — сигнал к пересмотру). */
+function PsiMini({ psi }: { psi: NonNullable<MlStrategy['psi']> }) {
+  const shown = [...psi].sort((a, b) => b.psi - a.psi).slice(0, 8)
+  const maxPsi = Math.max(...shown.map((p) => p.psi), 0.26)
+  const tone = (v: number): string => (v > 0.25 ? 'bg-amber-500/80 text-amber-200' : v >= 0.1 ? 'bg-yellow-600/60 text-yellow-200' : 'bg-teal-500/70 text-teal-100')
+  return (
+    <div
+      className="rounded-md border border-zinc-800/80 bg-zinc-900/40 px-2 py-1.5 space-y-1"
+      title={
+        'Дрейф признаков P(win) — PSI (Population Stability Index, Siddiqui; стандарт продакшн-ML): распределение признака у последних ~30 сигналов ' +
+        'вселенной сравнивается с обучающей библиотекой (децильные бины по базе). PSI = Σ(p−q)·ln(p/q), 0.5-псевдосчёт в пустых бинах — значения «~». ' +
+        '<0.1 — распределение стабильно (зелёный); 0.1–0.25 — заметное смещение (жёлтый: модель видит рынок, не похожий на обучение); ' +
+        '>0.25 — сильный сдвиг (оранжевый): прогнозы P(win) на таких признаках стоит воспринимать с осторожностью. Диагностика, не гарантия'
+      }
+    >
+      <div className="text-[10px] text-zinc-400">
+        Дрейф признаков PSI <span className="text-zinc-600">(свежие сигналы vs обучение, ~)</span>
+      </div>
+      {shown.map((p) => {
+        const w = Math.max(2, Math.round((p.psi / maxPsi) * 100))
+        const label = p.psi > 0.25 ? 'сдвиг' : p.psi >= 0.1 ? 'смещение' : 'стабильно'
+        return (
+          <div key={p.name} className="flex items-center gap-1.5" title={`${p.name}: PSI ~${p.psi.toFixed(3)} — ${label}. База ${p.baseN} разрешённых строк, свежее окно ${p.recentN} сигналов`}>
+            <span className="w-[132px] shrink-0 truncate text-[9px] text-zinc-400">{p.name}</span>
+            <div className="h-1.5 flex-1 overflow-hidden rounded bg-zinc-800">
+              <div className={`h-full ${p.psi > 0.25 ? 'bg-amber-500/80' : p.psi >= 0.1 ? 'bg-yellow-600/60' : 'bg-teal-500/70'}`} style={{ width: `${w}%` }} />
+            </div>
+            <span className="w-[52px] shrink-0 text-right text-[9px] tabular-nums text-zinc-300">~{p.psi.toFixed(2)}</span>
+            <span className={`w-[64px] shrink-0 rounded px-1 text-center text-[8px] leading-4 ${tone(p.psi)}`}>{label}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function StrategyCard({
   strategy,
   symbolProb,
@@ -906,6 +950,7 @@ function StrategyCard({
           )}
           {strategy.equity && strategy.equity.n > 1 && <EquityMini equity={strategy.equity} />}
           {strategy.pfi && strategy.pfi.length > 0 && <PfiMini pfi={strategy.pfi} />}
+          {strategy.psi && strategy.psi.length > 0 && <PsiMini psi={strategy.psi} />}
           {top.length > 0 && (
             <div className="space-y-1 pt-0.5">
               {top.map((s, i) => (
