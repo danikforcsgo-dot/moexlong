@@ -177,7 +177,7 @@ async function ensureSession(force = false): Promise<string> {
 //     всей доске из 41 бумаги не должен удваивать расход уже исчерпанного
 //     окна; сверх бюджета 429 возвращается как есть, свою обработку квоты
 //     (failKind/pause) делает вызывающий код.
-//   - 401/403: здесь НЕ ретраются (re-auth-once уже внутри finamGetOnce).
+//   - 401/403: здесь НЕ ретраятся (re-auth-once уже внутри finamGetOnce).
 // sleep/log инъекционные — scripts/test-party-w.ts тестирует цикл без сети
 // и без реальных пауз.
 // ---------------------------------------------------------------------------
@@ -1126,7 +1126,7 @@ export async function fetchFinamSessionInfo(): Promise<FinamSessionInfo> {
         expires_at?: string
         readonly?: boolean
         account_ids?: string[]
-        md_permissions?: Array<{ quote_level?: string; delay_minutes: number; mic: string }>
+        md_permissions?: Array<{ quote_level?: string; delay_minutes?: number; mic?: string }>
       }) | null
       if (res.status !== 200 || !body || body.code != null) {
         throw new Error(`Finam session details: HTTP ${res.status} ${body?.message ?? ''}`.trim())
