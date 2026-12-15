@@ -9,10 +9,10 @@
 //   U3 живые API: /api/fundamentals, /api/earnings, /api/orderbook —
 //      структура контрактов; /api/analysis attrReal — SKIP при недоступности
 //      (честный SKIP, не FAIL).
-import { aggregateBars } from '/home/z/my-project/src/lib/data'
-import { buildProfile } from '/home/z/my-project/src/lib/engine'
-import { DEFAULT_PARAMS, type Bar, type EngineParams } from '/home/z/my-project/src/lib/types'
-import { db } from '/home/z/my-project/src/lib/db'
+import { aggregateBars } from '/home/z/my-project/moexlong/src/lib/data'
+import { buildProfile } from '/home/z/my-project/moexlong/src/lib/engine'
+import { DEFAULT_PARAMS, type Bar, type EngineParams } from '/home/z/my-project/moexlong/src/lib/types'
+import { db } from '/home/z/my-project/moexlong/src/lib/db'
 
 let pass = 0
 let fail = 0
