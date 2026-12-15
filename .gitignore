@@ -18,6 +18,9 @@ db/*.db-journal
 db/*.db-wal
 db/*.db-shm
 
+# машинно-специфичные сертификаты (Russian Trusted CA ставится локально)
+certs/
+
 # логи
 dev.log
 server-out.log
