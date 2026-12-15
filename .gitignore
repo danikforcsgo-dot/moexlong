@@ -25,3 +25,6 @@ certs/
 dev.log
 server-out.log
 *.log
+
+# локальная сборка деплоя ZCode Sites
+.zcode-site/
