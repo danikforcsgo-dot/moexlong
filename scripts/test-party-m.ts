@@ -1,11 +1,11 @@
 // Валидационный скрипт партии M (tv-research 2026-12-11) — read-only прогон по БД.
 // Проверяет: ER(20) по Кауфману (границы 0..1, сверка с ручным пересчётом),
 // VixFix (WVF/перцентиль/шипы/исходы), события VIXFIX, RS20 (медиана вселенной).
-import { db } from '/home/z/my-project/src/lib/db'
-import { allSymbols } from '/home/z/my-project/src/lib/universes'
-import { splitConfirmedBars } from '/home/z/my-project/src/lib/data'
-import { erState, vixState, vixEvents } from '/home/z/my-project/src/lib/flow-structure'
-import type { Bar } from '/home/z/my-project/src/lib/types'
+import { db } from '/home/z/my-project/moexlong/src/lib/db'
+import { allSymbols } from '/home/z/my-project/moexlong/src/lib/universes'
+import { splitConfirmedBars } from '/home/z/my-project/moexlong/src/lib/data'
+import { erState, vixState, vixEvents } from '/home/z/my-project/moexlong/src/lib/flow-structure'
+import type { Bar } from '/home/z/my-project/moexlong/src/lib/types'
 
 async function loadConfirmed1D(symbolId: string): Promise<Bar[]> {
   // ПОСЛЕДНИЕ 1000 баров: orderBy desc + reverse (ASC+take брал бы старейшие)

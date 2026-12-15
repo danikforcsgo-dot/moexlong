@@ -1,9 +1,9 @@
 // Проверка партии K на реальных данных вселенной (read-only против БД).
 // w52State/w52Events/roundLevels прогоняются по подтверждённым 1D-барам всех 41 тикеров.
 import { PrismaClient } from '@prisma/client'
-import { splitConfirmedBars } from '/home/z/my-project/src/lib/data'
-import { w52State, w52Events, roundLevels } from '/home/z/my-project/src/lib/flow-structure'
-import type { Bar } from '/home/z/my-project/src/lib/types'
+import { splitConfirmedBars } from '/home/z/my-project/moexlong/src/lib/data'
+import { w52State, w52Events, roundLevels } from '/home/z/my-project/moexlong/src/lib/flow-structure'
+import type { Bar } from '/home/z/my-project/moexlong/src/lib/types'
 
 // Читает фактические symbolId из SymbolMeta — вселенная не хардкодится.
 // SymbolMeta хранит и ключи с суффиксом интервала (moex:SBER@1h — состояние

@@ -3,11 +3,11 @@
 // пересборка недели + сверка PP/R/S), N1 конфлюенс (кластеры/score на
 // синтетике + инварианты на реальных данных через API-повтор расчёта),
 // N3 дивидендные гэпы (каждый найденный гэп — в окне 10 дней после отсечки).
-import { db } from '/home/z/my-project/src/lib/db'
-import { splitConfirmedBars } from '/home/z/my-project/src/lib/data'
-import { weeklyPivots, confluenceZones, dividendGapStats } from '/home/z/my-project/src/lib/flow-structure'
-import type { Bar, DivCutoff } from '/home/z/my-project/src/lib/types'
-import seedJson from '/home/z/my-project/src/data/dividends-seed.json'
+import { db } from '/home/z/my-project/moexlong/src/lib/db'
+import { splitConfirmedBars } from '/home/z/my-project/moexlong/src/lib/data'
+import { weeklyPivots, confluenceZones, dividendGapStats } from '/home/z/my-project/moexlong/src/lib/flow-structure'
+import type { Bar, DivCutoff } from '/home/z/my-project/moexlong/src/lib/types'
+import seedJson from '/home/z/my-project/moexlong/src/data/dividends-seed.json'
 
 async function loadConfirmed1D(symbolId: string, take = 1200): Promise<Bar[]> {
   const rows = await db.candle.findMany({

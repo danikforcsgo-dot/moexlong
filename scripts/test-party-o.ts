@@ -2,10 +2,10 @@
 // Проверяет: O1 Zweig Breadth Thrust (юнит-тесты детектора на синтетике),
 // O2 авто-Фибо (независимая пересборка ноги по своим пивотам на реальных барах
 // из БД + инварианты уровней/касаний), сквозная сверка с /api/scan и /api/analysis.
-import { db } from '/home/z/my-project/src/lib/db'
-import { splitConfirmedBars } from '/home/z/my-project/src/lib/data'
-import { fibState, breadthThrust } from '/home/z/my-project/src/lib/flow-structure'
-import type { Bar } from '/home/z/my-project/src/lib/types'
+import { db } from '/home/z/my-project/moexlong/src/lib/db'
+import { splitConfirmedBars } from '/home/z/my-project/moexlong/src/lib/data'
+import { fibState, breadthThrust } from '/home/z/my-project/moexlong/src/lib/flow-structure'
+import type { Bar } from '/home/z/my-project/moexlong/src/lib/types'
 
 async function loadConfirmed1D(symbolId: string, take = 1000): Promise<Bar[]> {
   const rows = await db.candle.findMany({

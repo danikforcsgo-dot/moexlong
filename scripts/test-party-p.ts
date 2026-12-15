@@ -8,11 +8,11 @@
 //      независимо из точек + независимый пересчёт R-исходов тройного барьера
 //      по барам БД для выборки сделок из /api/ml;
 //   P3 CSV: экранирование RFC 4180, BOM, конвертация МСК.
-import { db } from '/home/z/my-project/src/lib/db'
-import { splitConfirmedBars } from '/home/z/my-project/src/lib/data'
-import { integrityState } from '/home/z/my-project/src/lib/flow-structure'
-import { csvBuild, csvEscape, mskDateTime } from '/home/z/my-project/src/lib/csv'
-import type { Bar, IntegrityOut } from '/home/z/my-project/src/lib/types'
+import { db } from '/home/z/my-project/moexlong/src/lib/db'
+import { splitConfirmedBars } from '/home/z/my-project/moexlong/src/lib/data'
+import { integrityState } from '/home/z/my-project/moexlong/src/lib/flow-structure'
+import { csvBuild, csvEscape, mskDateTime } from '/home/z/my-project/moexlong/src/lib/csv'
+import type { Bar, IntegrityOut } from '/home/z/my-project/moexlong/src/lib/types'
 
 const BASE = 'http://localhost:3000'
 

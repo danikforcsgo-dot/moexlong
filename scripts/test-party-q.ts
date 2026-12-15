@@ -13,13 +13,13 @@
 //      из /api/ml (18 признаков, сортировка, конечность).
 // Скрипт ничего не пишет в БД и не вызывает мутирующие операции (только
 // POST /api/scan и /api/ml — штатные маршруты терминала, кэш/обучение в памяти).
-import { db } from '/home/z/my-project/src/lib/db'
-import { splitConfirmedBars } from '/home/z/my-project/src/lib/data'
-import { corrOfReturns, compositeRank } from '/home/z/my-project/src/lib/flow-structure'
-import { computePfi, STRATEGY_FEATURE_NAMES } from '/home/z/my-project/src/lib/ml/strategy'
-import type { StratRow, PfiRow } from '/home/z/my-project/src/lib/ml/strategy'
-import { allSymbols } from '/home/z/my-project/src/lib/universes'
-import type { Bar } from '/home/z/my-project/src/lib/types'
+import { db } from '/home/z/my-project/moexlong/src/lib/db'
+import { splitConfirmedBars } from '/home/z/my-project/moexlong/src/lib/data'
+import { corrOfReturns, compositeRank } from '/home/z/my-project/moexlong/src/lib/flow-structure'
+import { computePfi, STRATEGY_FEATURE_NAMES } from '/home/z/my-project/moexlong/src/lib/ml/strategy'
+import type { StratRow, PfiRow } from '/home/z/my-project/moexlong/src/lib/ml/strategy'
+import { allSymbols } from '/home/z/my-project/moexlong/src/lib/universes'
+import type { Bar } from '/home/z/my-project/moexlong/src/lib/types'
 
 const BASE = 'http://localhost:3000'
 
