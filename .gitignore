@@ -1,0 +1,24 @@
+# Секреты и окружение — НИКОГДА не коммитить (TINKOFF_TOKEN / FINAM_API_KEY)
+.env
+.env.*
+.secrets/
+
+# зависимости
+node_modules/
+
+# сборка Next.js
+.next/
+out/
+next-env.d.ts
+tsconfig.tsbuildinfo
+
+# SQLite-кэш приложения
+db/*.db
+db/*.db-journal
+db/*.db-wal
+db/*.db-shm
+
+# логи
+dev.log
+server-out.log
+*.log
