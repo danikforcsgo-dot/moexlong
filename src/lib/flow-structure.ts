@@ -687,6 +687,32 @@ export function tradePlan(bars: Bar[], i: number): TradePlan | null {
   return { entry, tp: entry + 1.5 * atr, sl: entry - 1.0 * atr, chand, atr, barsHeld: n - 1 - i }
 }
 
+export type PlanStatus = 'open' | 'tp' | 'sl'
+
+export interface PlanOutcome {
+  status: PlanStatus
+  exitBars: number | null // подтверждённых баров от сигнала до барьера; null — сделка ещё открыта
+}
+
+/** Исход плана по тройному барьеру: первый подтверждённый бар ПОСЛЕ сигнала,
+ *  коснувшийся TP или SL. Паритет ML barrierOutcome (lib/ml/strategy.ts):
+ *  двойной барьер в одном баре решается консервативно — close ≥ (high+low)/2
+ *  считается тейком, иначе стопом. */
+export function planOutcome(bars: Bar[], i: number, tp: number, sl: number): PlanOutcome {
+  for (let j = i + 1; j < bars.length; j++) {
+    const b = bars[j]
+    const hitUp = b.high >= tp
+    const hitDn = b.low <= sl
+    if (hitUp && hitDn) {
+      const bull = b.close >= (b.high + b.low) / 2
+      return { status: bull ? 'tp' : 'sl', exitBars: j - i }
+    }
+    if (hitUp) return { status: 'tp', exitBars: j - i }
+    if (hitDn) return { status: 'sl', exitBars: j - i }
+  }
+  return { status: 'open', exitBars: null }
+}
+
 export interface MfeMae {
   mfe: number // максимум (high−entry)/ATR — лучший путь в нашу сторону
   mae: number // минимум (low−entry)/ATR — худший путь против
