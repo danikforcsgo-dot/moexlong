@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getCandles, splitConfirmedBars } from '@/lib/data'
+import { getCandles, selectSpreadPartner, splitConfirmedBars } from '@/lib/data'
 import { runEngineCached } from '@/lib/engine-memo'
 import { sanitizeParams, hashParams } from '@/lib/params'
 import { findSymbol, defaultIntervalFor } from '@/lib/universes'
@@ -9,7 +9,8 @@ import { mutatingGuardWithLimit } from '@/lib/server/api-guard'
 import { db } from '@/lib/db'
 import { buildFlowContext, flowEvents } from '@/lib/flow-structure'
 import { getDividends } from '@/lib/dividends'
-import { AnalysisResult, HtfContext, DivCutoff } from '@/lib/types'
+import { fetchTinkoffEarnings } from '@/lib/tinkoff'
+import { AnalysisResult, Bar, HtfContext, DivCutoff } from '@/lib/types'
 
 export const dynamic = 'force-dynamic'
 
@@ -181,7 +182,7 @@ export async function POST(req: NextRequest) {
         } catch {
           parsed = null
         }
-        if (parsed && parsed.meta.engineBarCount === confirmed.length && parsed.flow !== undefined && (parsed.flow === null || (parsed.flow.range !== undefined && parsed.flow.w52 !== undefined && parsed.flow.round !== undefined && parsed.flow.er !== undefined && parsed.flow.vix !== undefined && parsed.flow.pivots !== undefined && parsed.flow.confluence !== undefined && parsed.flow.divGaps !== undefined && parsed.flow.fib !== undefined && parsed.flow.integrity !== undefined)) && (parsed.profile == null || parsed.profile.attrReal !== undefined)) {
+        if (parsed && parsed.meta.engineBarCount === confirmed.length && parsed.flow !== undefined && (parsed.flow === null || (parsed.flow.range !== undefined && parsed.flow.w52 !== undefined && parsed.flow.round !== undefined && parsed.flow.er !== undefined && parsed.flow.vix !== undefined && parsed.flow.pivots !== undefined && parsed.flow.confluence !== undefined && parsed.flow.divGaps !== undefined && parsed.flow.fib !== undefined && parsed.flow.integrity !== undefined && parsed.flow.pead !== undefined && parsed.flow.oni !== undefined && parsed.flow.pairSpread !== undefined && parsed.flow.ulcer !== undefined)) && (parsed.profile == null || parsed.profile.attrReal !== undefined)) {
           // parsed.flow !== undefined: blobs written BEFORE parties E–G carried
           // no flow at all — treat them as stale so the first request after the
           // upgrade recomputes once and refreshes the blob (flow + merged events).
@@ -191,6 +192,10 @@ export async function POST(req: NextRequest) {
           // blobs written BEFORE each party carry a flow object without those
           // fields — same staleness rule, so the first request after the
           // upgrade recomputes and fills them in.
+          // партия X (2026-12-15): flow.pead/flow.oni — блобы без них устарели
+          // по той же схеме (проверка parsed.flow.* выше).
+          // партия Y (2026-12-16): flow.pairSpread/flow.ulcer — та же миграция:
+          // блобы до Y не несут полей, первый запрос пересчитывает и заполняет.
           // партии T-Bank (2026-12-13): profile.attrReal/attrBars/attrWindow —
           // блобы, посчитанные до реального buy/sell разбиения T-Bank, не несут
           // этих полей (profile может быть честным null — он не делает блоб
@@ -260,6 +265,41 @@ export async function POST(req: NextRequest) {
         } catch {
           // нет источника календаря — divGaps будет null (честный прочерк)
         }
+        // партия X1: календарь отчётов для PEAD-дрейфа — Т-Банк GetAssetReports
+        // (единственный источник, как в /api/earnings). Отказ календаря не роняет
+        // flow: pead будет null — карточка честно не рисуется.
+        let earningsDates: string[] = []
+        let earningsSource = 'none'
+        try {
+          const isoOf = (offsetDays: number): string => new Date(Date.now() + offsetDays * 86_400_000).toISOString()
+          const evs = await fetchTinkoffEarnings(sym.ticker, isoOf(-370), isoOf(370))
+          earningsDates = evs.map((e) => e.dateISO)
+          earningsSource = 't-bank'
+        } catch {
+          // Т-Банк недоступен — PEAD-статистика честно прочерк (source 'none')
+        }
+        // партия Y1: партнёр для парного спреда — топ-коррелированный сосед по
+        // дневным закрытиям из SQLite-кэша (отбор без провайдерских вызовов);
+        // свежая серия партнёра — один штатный getCandles (SWR-кэш). Отказ
+        // отбора не роняет flow: pairSpread будет null — карточка честно
+        // не рисуется (прочерк лучше выдуманной пары).
+        let partnerBars: Bar[] | undefined
+        let partnerSymbolId: string | undefined
+        let partnerTicker: string | undefined
+        try {
+          const cand = await selectSpreadPartner(symbolId, confirmed)
+          if (cand) {
+            const pset = await getCandles(cand.symbolId, '1D', 110)
+            const pc = splitConfirmedBars(pset.bars, '1D').confirmed
+            if (pc.length >= 52 && !pset.source.includes('synthetic')) {
+              partnerBars = pc
+              partnerSymbolId = cand.symbolId
+              partnerTicker = cand.ticker
+            }
+          }
+        } catch (e) {
+          console.warn('[analysis:partner]', e instanceof Error ? e.message : e)
+        }
         const lastMega = [...eng.events].reverse().find((e) => e.type === 'MEGA_UP')
         flow = await buildFlowContext({
           symbolId,
@@ -270,6 +310,11 @@ export async function POST(req: NextRequest) {
           engineLevels: eng.levels.map((l) => ({ p: l.p })),
           dividendCutoffs,
           dividendSource,
+          earningsDates,
+          earningsSource,
+          partnerDailyBars: partnerBars,
+          partnerSymbolId,
+          partnerTicker,
           fetchCandles: async (sid, tf, lim) => {
             const cs = await getCandles(sid, tf, lim)
             return { bars: cs.bars, source: cs.source }
