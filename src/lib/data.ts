@@ -1,5 +1,6 @@
 import { Bar, SymbolInfo } from './types'
-import { findSymbol } from './universes'
+import { allSymbols, findSymbol } from './universes'
+import { corrOfReturns } from './flow-structure'
 import { fetchProviderCandles, MoexQuote } from './market'
 
 
@@ -749,4 +750,78 @@ export async function deriveQuoteFromCandles(symbolId: string): Promise<MoexQuot
     }
   }
   return null
+}
+
+// ---------------------------------------------------------------------------
+// Партия Y1 (tv-research 2026-12-16): выбор партнёра для парного спреда.
+// Партнёр — самая коррелированная бумага вселенной по ДНЕВНЫМ доходностям
+// общих торговых дней (та же математика corrOfReturns, что у корреляций
+// сканера Q1: окно 60, порог связности corrGate, минимум общих дней).
+// Отбор идёт по дневным закрытиям из SQLite-кэша — НОЛЬ провайдерских
+// вызовов на перебор кандидатов (квота Финама не расходуется); свежая
+// серия выбранного партнёра догружается вызывающим кодом одним штатным
+// getCandles (SWR-кэш). Снимок вселенной кешируется процессно 5 минут:
+// /api/analysis кешируется блобом целиком, отбор нужен только на промахе.
+// ---------------------------------------------------------------------------
+
+const SPREAD_PARTNER_TTL_MS = 5 * 60_000
+const SPREAD_PARTNER_BARS = 130 // 60-барное окно доходностей + запас
+let spreadPartnerCache: { at: number; closes: Map<string, { t: number; c: number }[]> } | null = null
+
+/** Топ-коррелированный сосед цели (symbolId) по дневным доходностям общих
+ *  торговых дней. Возвращает null: цель не во вселенной, короткая серия
+ *  цели, нет кандидата с corr ≥ corrGate (пары без устойчивой связи не
+ *  выдаются за «пару» — честный прочерк, карточка не рисуется). */
+export async function selectSpreadPartner(
+  targetSymbolId: string,
+  targetBars: Bar[],
+  opts?: { minCommon?: number; corrGate?: number },
+): Promise<{ symbolId: string; ticker: string; corr: number } | null> {
+  const minCommon = opts?.minCommon ?? 50
+  const corrGate = opts?.corrGate ?? 0.5
+  const target = findSymbol(targetSymbolId)
+  if (!target || targetBars.length < minCommon + 2) return null
+  const now = Date.now()
+  if (!spreadPartnerCache || now - spreadPartnerCache.at > SPREAD_PARTNER_TTL_MS) {
+    const { db } = await import('@/lib/db')
+    const closes = new Map<string, { t: number; c: number }[]>()
+    for (const s of allSymbols()) {
+      if (s.symbolId === targetSymbolId) continue
+      try {
+        const rows = await db.candle.findMany({
+          where: { symbolId: `${s.symbolId}@1D` },
+          orderBy: { time: 'desc' },
+          select: { time: true, close: true },
+          take: SPREAD_PARTNER_BARS,
+        })
+        if (rows.length >= minCommon + 2) {
+          closes.set(
+            s.symbolId,
+            rows.reverse().map((r) => ({ t: r.time * 1000, c: r.close })),
+          )
+        }
+      } catch {
+        // нечитаемый ряд кандидата — бумага просто не участвует в отборе
+      }
+    }
+    spreadPartnerCache = { at: now, closes }
+  }
+  // доходности цели по времени бара (ключ — время бара, как в corrOfReturns)
+  const targetRets = new Map<number, number>()
+  for (let i = 1; i < targetBars.length; i++) {
+    const pc = targetBars[i - 1].close
+    if (pc > 0 && targetBars[i].close > 0) targetRets.set(targetBars[i].time, targetBars[i].close / pc - 1)
+  }
+  let best: { symbolId: string; ticker: string; corr: number } | null = null
+  for (const [id, ser] of spreadPartnerCache.closes) {
+    const rets = new Map<number, number>()
+    for (let i = 1; i < ser.length; i++) {
+      const pc = ser[i - 1].c
+      if (pc > 0 && ser[i].c > 0) rets.set(ser[i].t, ser[i].c / pc - 1)
+    }
+    const r = corrOfReturns(targetRets, rets, minCommon)
+    if (r === null || r < corrGate) continue
+    if (!best || r > best.corr) best = { symbolId: id, ticker: findSymbol(id)?.ticker ?? id, corr: r }
+  }
+  return best
 }

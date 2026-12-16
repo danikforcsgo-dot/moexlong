@@ -7,10 +7,10 @@ import { loadSettings } from '@/lib/server/settings'
 import { mutatingGuardWithLimit } from '@/lib/server/api-guard'
 import { sanitizeParams } from '@/lib/params'
 import { ensureStrategyModel } from '@/lib/ml/strategy'
-import { breadthThrust, corrOfReturns, compositeRank, vixPctRankTail, marketSmt, MarketSmtPoint } from '@/lib/flow-structure'
+import { breadthThrust, betaOfReturns, corrOfReturns, compositeRank, liquidityPerPctMove, ulcerState, vixPctRankTail, marketSmt, MarketSmtPoint } from '@/lib/flow-structure'
 import { fetchFinamIndexCloses } from '@/lib/finam'
 import { db } from '@/lib/db'
-import { ScanRow, ScanBreadth, ScanCorrSummary, ScanPanic, ScanSmt, Bar } from '@/lib/types'
+import { ScanRow, ScanBreadth, ScanCorrSummary, ScanPanic, ScanSmt, Bar, UlcerOut } from '@/lib/types'
 
 export const dynamic = 'force-dynamic'
 
@@ -357,6 +357,10 @@ async function doScan(body: { symbolIds?: string[]; interval?: string; params?: 
           let er20: number | null = null
           let mom121: number | null = null
           let r20: number | null = null
+          // партии Y2/Y3: Ulcer Index окна 63 и «₽ оборота на 1% хода»;
+          // короткая/тихая история — честный null (аннотируются в push ниже)
+          let ulcerRow: UlcerOut | null = null
+          let liqMoveRow: { rubPerPct: number; n: number } | null = null
           try {
             let d1bars: Bar[] | null = null
             if (interval === '1D') {
@@ -370,6 +374,11 @@ async function doScan(body: { symbolIds?: string[]; interval?: string; params?: 
             if (d1bars) {
               const d1closes = d1bars.map((b) => b.close)
               const nd = d1closes.length
+              // партии Y2/Y3: полный окно 63 баров для UI (короткая история —
+              // null, частичное окно не выдаётся за риск-метрику); ликвидность
+              // хода сама отвечает null при <5 «говорящих» дней
+              if (nd >= 63) ulcerRow = ulcerState(d1bars)
+              liqMoveRow = liquidityPerPctMove(d1bars)
               const a20 = smaAbove(d1closes, 20)
               const a50 = smaAbove(d1closes, 50)
               if (a20 !== null) {
@@ -485,6 +494,12 @@ async function doScan(body: { symbolIds?: string[]; interval?: string; params?: 
             // кросс-секция: корреляции — все бумаги, композит — перцентили)
             corr: null,
             compo: null,
+            // партия X2: бета против IMOEX аннотируется после пула (нужна
+            // дневная серия индекса — fetchFinamIndexCloses с кешем 10 мин)
+            beta: null,
+            // партии Y2/Y3: Ulcer Index дневной серии и «₽ оборота на 1% хода»
+            ulcer: ulcerRow,
+            liqMove: liqMoveRow,
           })
         } catch (err) {
           // skip failed symbol but LOG it — a scan that silently drops half the
@@ -655,6 +670,33 @@ async function doScan(body: { symbolIds?: string[]; interval?: string; params?: 
       rows.forEach((r, i) => {
         r.compo = compo[i]
       })
+    }
+
+    // ---- партия X2 (tv-research 2026-12-15): бета против IMOEX ----
+    // cov(r_s, r_m) ÷ var(r_m) по ОБЩИМ торговым дням (то же окно 60
+    // дневных доходностей и порог ≥ 50 общих дней, что у корреляций Q1).
+    // Серия индекса — fetchFinamIndexCloses (кеш 10 мин: тот же вызов потом
+    // переиспользует SMT-блок ниже, квоту Финама это не умножает). Индекс
+    // недоступен (Финам упал/брейкер/429) → beta=null у всех строк честно —
+    // риск-метрика остаётся прочерком, скан не роняется.
+    {
+      try {
+        const todayMskMs = Math.floor((Date.now() + 3 * 3600_000) / 86_400_000) * 86_400_000 - 3 * 3600_000
+        const idxCloses = await fetchFinamIndexCloses(110)
+        const doneIdx = idxCloses.filter((p) => p.t < todayMskMs)
+        // дневные доходности индекса, ключ = время дневного бара (конвенция corrRets)
+        const idxRets = new Map<number, number>()
+        for (let i = 1; i < doneIdx.length; i++) {
+          const pc = doneIdx[i - 1].close
+          if (pc > 0) idxRets.set(doneIdx[i].t, doneIdx[i].close / pc - 1)
+        }
+        for (const r of rows) {
+          const m = corrRets.get(r.symbolId)
+          r.beta = m ? betaOfReturns(m, idxRets, CORR_MIN_COMMON) : null
+        }
+      } catch {
+        for (const r of rows) r.beta = null
+      }
     }
 
     rows.sort((a, b) => a.ticker.localeCompare(b.ticker))
