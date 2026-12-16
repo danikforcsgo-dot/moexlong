@@ -9,8 +9,8 @@ import { EVENT_LABELS, fmtPrice, fmtTime, timeAgo } from '@/lib/format'
 import type { SignalRow } from '@/lib/types'
 import { csvDownload, mskDateTime } from '@/lib/csv'
 import { findSymbol } from '@/lib/universes'
-import { Bell, BellOff, Calculator, ChevronDown, ChevronRight, ChevronUp, Download, Volume2, VolumeX } from 'lucide-react'
-import { useState } from 'react'
+import { Bell, BellOff, Calculator, ChevronDown, ChevronRight, ChevronUp, Download, Eye, EyeOff, Volume2, VolumeX } from 'lucide-react'
+import { useMemo, useState } from 'react'
 
 /** Партия I3 (риск-менеджмент): размер позиции от стопа плана сделки.
  *  size = (капитал × риск%) ÷ (вход − стоп), округление вниз до целых лотов;
@@ -49,13 +49,23 @@ function kellyRiskPct(probWin: number, rMult: number): { pct: number; positive: 
   return { pct: Math.min(3, Math.max(0.25, half)), positive: true, probWin, rMult }
 }
 
+/** Статус исхода сделки для CSV: null — плана нет (FORMING/старый без барьера). */
+function planStatusCsv(r: SignalRow): string | null {
+  const p = r.plan
+  if (!p) return null
+  if (p.status === 'tp') return 'тейк-профит'
+  if (p.status === 'sl') return 'стоп-лосс'
+  return 'открыта'
+}
+
 /** Партия P3: CSV-экспорт ленты сигналов (Mega Spike покупателя). Планы
  *  (вход/TP/SL/Chandelier) выгружаются как есть: у FORMING-строк и старых
- *  сигналов плана нет — честные пустые ячейки вместо нулей. */
+ *  сигналов плана нет — честные пустые ячейки вместо нулей; у закрытых сделок
+ *  выгружаются статус исхода и число баров до барьера. */
 function exportSignalsCsv(rows: SignalRow[]): void {
   const headers = [
     'Тикер', 'Тип', 'ТФ', 'Бар (unix sec)', 'Бар МСК', 'Цена сигнала', 'P(win) %',
-    'Вход', 'TP', 'SL', 'Chandelier', 'ATR', 'Баров в сделке', 'Детали', 'Замечен монитор',
+    'Вход', 'TP', 'SL', 'Chandelier', 'ATR', 'Баров в сделке', 'Статус плана', 'Баров до выхода', 'Детали', 'Замечен монитор',
   ]
   const data = rows.map((r) => [
     r.ticker,
@@ -71,6 +81,8 @@ function exportSignalsCsv(rows: SignalRow[]): void {
     r.plan?.chand ?? null,
     r.plan?.atr ?? null,
     r.plan?.barsHeld ?? null,
+    planStatusCsv(r),
+    r.plan?.exitBars ?? null,
     r.detail,
     mskDateTime(r.createdAt),
   ])
@@ -97,6 +109,16 @@ interface Props {
  *  filter removed, the sweep and the DB only carry 1D rows. */
 export function SignalsTab({ rows, loading, lastSeenAt, soundOn, notifyOn, onToggleSound, onToggleNotify, onPickSymbol, onRefresh }: Props) {
   const freshCount = rows.filter((r) => r.createdAt > lastSeenAt).length
+  // сделки, закрывшиеся по барьеру плана (стоп/тейк), уходят из активной
+  // ленте — по умолчанию скрыты, кнопкой можно показать историю
+  const [hideClosed, setHideClosed] = useState(true)
+  const { openRows, closedRows } = useMemo(() => {
+    const open: SignalRow[] = []
+    const closed: SignalRow[] = []
+    for (const r of rows) (r.plan && r.plan.status !== 'open' ? closed : open).push(r)
+    return { openRows: open, closedRows: closed }
+  }, [rows])
+  const visibleRows = hideClosed ? openRows : [...openRows, ...closedRows]
   // партия I3: калькулятор позиции (локальное состояние, автосейв настроек не затрагивается)
   const [calcOpen, setCalcOpen] = useState(false)
   const [capital, setCapital] = useState('100000')
@@ -123,7 +145,7 @@ export function SignalsTab({ rows, loading, lastSeenAt, soundOn, notifyOn, onTog
             onClick={() => exportSignalsCsv(rows)}
             disabled={rows.length === 0}
             title={
-              'Экспорт ленты сигналов в CSV: тикер, тип, время бара (unix и МСК), цена, P(win), план сделки (вход/TP/SL/Chandelier). Разделитель «;», десятичная точка, UTF-8. У строк без плана (FORMING / сигнал старше ~15 баров) поля плана пустые'
+              'Экспорт ленты сигналов в CSV: тикер, тип, время бара (unix и МСК), цена, P(win), план сделки (вход/TP/SL/Chandelier), статус исхода (открыта/стоп/тейк). Разделитель «;», десятичная точка, UTF-8. У строк без плана (FORMING / сигнал старше ~15 баров) поля плана пустые'
             }
             className="h-7 px-2 border-zinc-700 text-zinc-400 hover:bg-zinc-800"
           >
@@ -209,31 +231,51 @@ export function SignalsTab({ rows, loading, lastSeenAt, soundOn, notifyOn, onTog
         )}
       </div>
 
+      {/* закрытые сделки (стоп/тейк) скрыты из активной ленты, кнопка показывает историю */}
+      {closedRows.length > 0 && (
+        <button
+          onClick={() => setHideClosed(!hideClosed)}
+          className="w-full flex items-center gap-2 rounded-md border border-zinc-800 bg-zinc-900/40 px-2.5 mb-2 min-h-[44px] text-left hover:border-zinc-600 hover:bg-zinc-900/80 transition-colors"
+          aria-pressed={!hideClosed}
+          title="Сделки, закрывшиеся по стоп-лоссу или тейк-профиту, не показываются в активной ленте"
+        >
+          {hideClosed ? <Eye className="w-3.5 h-3.5 shrink-0 text-zinc-400" aria-hidden /> : <EyeOff className="w-3.5 h-3.5 shrink-0 text-zinc-400" aria-hidden />}
+          <span className="text-[11px] text-zinc-300">
+            {hideClosed ? `скрыто закрытых сделок: ${closedRows.length} — показать` : `скрыть закрытые сделки (${closedRows.length})`}
+          </span>
+        </button>
+      )}
+
       <ScrollArea className="flex-1 min-h-0">
         <div className="space-y-2 pb-3">
-          {rows.map((row) => {
+          {visibleRows.map((row) => {
             const fresh = row.createdAt > lastSeenAt
             const forming = row.type === 'MEGA_UP_FORMING'
             const plan = forming ? null : row.plan ?? null
+            // сделка закрыта барьером плана (стоп/тейк) — история, не активный сигнал
+            const closed = !!(plan && plan.status !== 'open')
+            const exitBars = plan?.exitBars ?? null
             // партия K3: ½-Kelly подсказка риска из P(win) и R плана — видна
             // при раскрытом калькуляторе, сама ничего не подставляет
             const probWinNum = row.probWin
             let kelly: ReturnType<typeof kellyRiskPct> = null
-            if (calcOpen && plan && probWinNum != null && Number.isFinite(probWinNum)) {
+            if (calcOpen && plan && !closed && probWinNum != null && Number.isFinite(probWinNum)) {
               const riskPerShare = plan.entry - plan.sl
               if (riskPerShare > 0) kelly = kellyRiskPct(probWinNum, (plan.tp - plan.entry) / riskPerShare)
             }
-            const size = plan && calcOpen && calcValid ? sizePosition(plan, capitalN, riskN) : null
+            const size = plan && !closed && calcOpen && calcValid ? sizePosition(plan, capitalN, riskN) : null
             return (
               <button
                 key={row.id}
                 onClick={() => onPickSymbol(row.symbolId, row.interval)}
                 className={`w-full text-left rounded-lg border p-2.5 transition-colors hover:border-zinc-600 hover:bg-zinc-900/90 ${
-                  fresh
-                    ? forming
-                      ? 'border-amber-600/50 bg-amber-600/[0.07]'
-                      : 'border-teal-600/50 bg-teal-600/[0.07]'
-                    : 'border-zinc-800 bg-zinc-900/60'
+                  closed
+                    ? 'border-zinc-800 bg-zinc-900/60 opacity-60'
+                    : fresh
+                      ? forming
+                        ? 'border-amber-600/50 bg-amber-600/[0.07]'
+                        : 'border-teal-600/50 bg-teal-600/[0.07]'
+                      : 'border-zinc-800 bg-zinc-900/60'
                 }`}
                 title={`Открыть ${row.ticker} на графике (${row.interval})`}
                 aria-label={`${EVENT_LABELS[row.type] ?? row.type}: ${row.ticker}, ${row.interval} — открыть график`}
@@ -241,7 +283,7 @@ export function SignalsTab({ rows, loading, lastSeenAt, soundOn, notifyOn, onTog
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <span
-                      className={`w-1.5 h-1.5 rounded-full shrink-0 animate-pulse ${forming ? 'bg-amber-400' : 'bg-teal-400'}`}
+                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${closed ? 'bg-zinc-600' : `animate-pulse ${forming ? 'bg-amber-400' : 'bg-teal-400'}`}`}
                       aria-hidden
                     />
                     <span className="text-sm font-semibold text-zinc-100">{row.ticker}</span>
@@ -254,6 +296,19 @@ export function SignalsTab({ rows, loading, lastSeenAt, soundOn, notifyOn, onTog
                     <span className={`text-[10px] truncate ${forming ? 'text-amber-300/90' : 'text-zinc-500'}`}>
                       {EVENT_LABELS[row.type] ?? row.type}
                     </span>
+                    {closed && plan && (
+                      <Badge
+                        variant="outline"
+                        className={`text-[9px] px-1 py-0 shrink-0 ${plan.status === 'sl' ? 'border-red-500/40 text-red-300' : 'border-teal-600/40 text-teal-300'}`}
+                        title={
+                          plan.status === 'sl'
+                            ? `Сделка закрылась по стоп-лоссу: цена коснулась уровня ${plan.sl}${exitBars != null ? ` через ${exitBars} дн после сигнала` : ''}`
+                            : `Сделка закрылась по тейк-профиту: цена коснулась уровня ${plan.tp}${exitBars != null ? ` через ${exitBars} дн после сигнала` : ''}`
+                        }
+                      >
+                        {plan.status === 'sl' ? 'стоп-лосс' : 'тейк-профит'}
+                      </Badge>
+                    )}
                     {fresh && (
                       <Badge
                         variant="outline"
@@ -307,14 +362,24 @@ export function SignalsTab({ rows, loading, lastSeenAt, soundOn, notifyOn, onTog
                     title={
                       'План сделки по тройному барьеру (те же правила, что и в ML-метке): тейк = вход + 1.5·ATR(14) сигнального бара, ' +
                       `стоп = вход − 1.0·ATR, Chandelier-стоп = максимум хаев со сигнала − 3·ATR для ведения позиции. ` +
-                      `Вход ${row.plan.entry} по закрытию сигнального бара; в сделке ${row.plan.barsHeld} дн. Вертикаль времени метки — 5 баров.`
+                      `Вход ${row.plan.entry} по закрытию сигнального бара. Вертикаль времени метки — 5 баров. ` +
+                      (closed
+                        ? plan?.status === 'sl'
+                          ? `Сделка ЗАКРЫТА по стопу${exitBars != null ? ` — барьер коснулся через ${exitBars} дн после сигнала` : ''}.`
+                          : `Сделка ЗАКРЫТА по тейку${exitBars != null ? ` — барьер коснулся через ${exitBars} дн после сигнала` : ''}.`
+                        : `В сделке ${row.plan.barsHeld} дн — барьер ещё не коснулся.`)
                     }
                   >
                     <span className="text-zinc-500">вход <span className="text-zinc-300">{fmtPrice(row.plan.entry, findSymbol(row.symbolId)?.priceStep ?? 0.01)}</span></span>
                     <span className="text-teal-400">TP {fmtPrice(row.plan.tp, findSymbol(row.symbolId)?.priceStep ?? 0.01)}</span>
                     <span className="text-red-400">SL {fmtPrice(row.plan.sl, findSymbol(row.symbolId)?.priceStep ?? 0.01)}</span>
                     <span className="text-amber-400" title="Chandelier-стоп: максимум хаев со сигнала минус 3·ATR — трейлинг для ведения позиции">trail {fmtPrice(row.plan.chand, findSymbol(row.symbolId)?.priceStep ?? 0.01)}</span>
-                    <span className="text-zinc-600">· {row.plan.barsHeld} дн в сделке</span>
+                    <span className="text-zinc-600">
+                      ·{' '}
+                      {closed
+                        ? `закрыта по ${plan?.status === 'sl' ? 'стопу' : 'тейку'}${exitBars != null ? ` через ${exitBars} дн` : ''}`
+                        : `${row.plan.barsHeld} дн в сделке`}
+                    </span>
                   </div>
                 )}
                 {/* партия K3: ½-Kelly подсказка риска (bet sizing из вероятностей) */}
@@ -358,14 +423,13 @@ export function SignalsTab({ rows, loading, lastSeenAt, soundOn, notifyOn, onTog
               </button>
             )
           })}
-          {rows.length === 0 && !loading && (
+          {visibleRows.length === 0 && !loading && (
             <div className="py-8 px-5 text-center space-y-2">
-              <div className="text-[11px] text-zinc-400 font-medium">Сигналов пока нет</div>
+              <div className="text-[11px] text-zinc-400 font-medium">{rows.length > 0 ? 'Активных сигналов нет' : 'Сигналов пока нет'}</div>
               <div className="text-[10px] text-zinc-500 leading-snug">
-                Монитор прогоняет движок по всем акциям каждые 30 секунд (ТФ 1D). Два вида сигналов: «формируется» —
-                аномальный объём уже виден на текущей свече, до закрытия дня (полый треугольник на графике; предварительный —
-                может исчезнуть, если закрытие испортится), и подтверждённый Mega Spike — свеча закрылась с аномальным объёмом
-                вверх (вероятный крупный покупатель). Звук и уведомления — кнопками выше.
+                {rows.length > 0
+                  ? 'Все сигналы ленты уже закрылись по стопу или тейку плана — показать историю можно кнопкой «скрыто закрытых сделок» выше.'
+                  : 'Монитор прогоняет движок по всем акциям каждые 30 секунд (ТФ 1D). Два вида сигналов: «формируется» — аномальный объём уже виден на текущей свече, до закрытия дня (полый треугольник на графике; предварительный — может исчезнуть, если закрытие испортится), и подтверждённый Mega Spike — свеча закрылась с аномальным объёмом вверх (вероятный крупный покупатель). Звук и уведомления — кнопками выше.'}
               </div>
             </div>
           )}
