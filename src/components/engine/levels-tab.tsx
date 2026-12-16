@@ -600,7 +600,7 @@ function PivotsCard({ flow, fp, atr, lastClose }: { flow: FlowContext; fp: (v: n
   const rows = [
     { k: 'R2', v: p.r2, hint: 'Вторая цель сверху: PP + (H − L) закрытой недели' },
     { k: 'R1', v: p.r1, hint: 'Первая цель сверху: 2·PP − L закрытой недели' },
-    { k: 'PP', v: p.pp, hint: 'Pivot Point = (H + L + C)/3 закрытой недели — центр притяжения недели; выше PP — тона покупателей, ниже — продавцов' },
+    { k: 'PP', v: p.pp, hint: 'Pivot Point = (H + L + C)/3 закрытой недели — центр притяжения недели; выше PP — тон покупателей, ниже — продавцов' },
     { k: 'S1', v: p.s1, hint: 'Первая цель снизу: 2·PP − H закрытой недели' },
     { k: 'S2', v: p.s2, hint: 'Вторая цель снизу: PP − (H − L) закрытой недели' },
   ]
@@ -817,6 +817,205 @@ function IntegrityCard({ flow }: { flow: FlowContext }) {
   )
 }
 
+/** Партия X1 (tv-research 2026-12-15): пост-отчётный дрейф (PEAD) — реакция
+ *  первого бара после даты отчёта и медианные дрейфы 5/10 баров после неё.
+ *  Защитный дефолт: блобы до партии X не несут flow.pead; без календаря
+ *  отчётов (Т-Банк недоступен) карточка честно не рисуется. */
+function PeaCard({ flow }: { flow: FlowContext }) {
+  const d = flow.pead
+  if (!d || d.n === 0) return null
+  const srcLabel = d.source === 't-bank' ? 'Т-Банк' : 'нет'
+  const pct = (v: number | null) => (v === null ? '—' : `${v > 0 ? '+' : ''}${v.toFixed(2)}%`)
+  return (
+    <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
+      <div className="flex items-center gap-2">
+        <CalendarDays className="w-4 h-4 text-zinc-400" />
+        <span className="text-[11px] uppercase tracking-wider text-zinc-400">Дрейф после отчётов</span>
+        <span className="text-[10px] text-zinc-600" title="Источник дат отчётов (Т-Банк GetAssetReports)">источник: {srcLabel}</span>
+        <Badge variant="outline" className="text-[9px] px-1 py-0 border-zinc-600 text-zinc-400" title="Отчётов с баром реакции в окне 250 баров">
+          отчётов: {d.n}
+        </Badge>
+      </div>
+      <div className="mt-2 space-y-1 text-[10px] text-zinc-400">
+        {d.last && (
+          <div className="tabular-nums" title={`Последний отчёт ${d.last.date}: реакция = закрытие первого торгового бара после публикации против предыдущего закрытия. Дрейф ${d.last.drift5 !== null ? `за 5 баров ${pct(d.last.drift5)}` : 'за 5 баров ещё не завершён (честный прочерк)'}${d.last.drift10 !== null ? `, за 10 — ${pct(d.last.drift10)}` : ''}`}>
+            <span className="text-zinc-500">Последний отчёт:</span>{' '}
+            <span className="text-zinc-200">{d.last.date}</span>{' '}
+            <span className={d.last.reaction > 0 ? 'text-teal-400' : 'text-red-300'}>
+              реакция {pct(d.last.reaction)}
+            </span>
+            <span className="text-zinc-600"> · 5 бар.: {pct(d.last.drift5)} · 10 бар.: {pct(d.last.drift10)}</span>
+          </div>
+        )}
+        <div className="grid grid-cols-2 gap-x-3 tabular-nums">
+          <div title={`Медианный 5-барный ход закрытия после отчётов с ПОЛОЖИТЕЛЬНОЙ реакцией; ${d.n5Pos} завершённых горизонтов в корзине (медиана рисуется при ≥3)`}>
+            <span className="text-zinc-500">После роста (5 бар.):</span>{' '}
+            <span className={d.med5Pos !== null ? 'text-teal-400' : 'text-zinc-500'}>{pct(d.med5Pos)}</span>
+            {d.med5Pos === null && <span className="text-zinc-600"> ({d.n5Pos})</span>}
+          </div>
+          <div title={`Медианный 5-барный ход закрытия после отчётов с ОТРИЦАТЕЛЬНОЙ реакцией; ${d.n5Neg} завершённых горизонтов`}>
+            <span className="text-zinc-500">После падения (5 бар.):</span>{' '}
+            <span className={d.med5Neg !== null ? 'text-red-300' : 'text-zinc-500'}>{pct(d.med5Neg)}</span>
+            {d.med5Neg === null && <span className="text-zinc-600"> ({d.n5Neg})</span>}
+          </div>
+          <div title={`Медианный 10-барный ход после положительной реакции; ${d.n10Pos} завершённых горизонтов`}>
+            <span className="text-zinc-500">После роста (10 бар.):</span>{' '}
+            <span className={d.med10Pos !== null ? 'text-teal-400' : 'text-zinc-500'}>{pct(d.med10Pos)}</span>
+            {d.med10Pos === null && <span className="text-zinc-600"> ({d.n10Pos})</span>}
+          </div>
+          <div title={`Медианный 10-барный ход после отрицательной реакции; ${d.n10Neg} завершённых горизонтов`}>
+            <span className="text-zinc-500">После падения (10 бар.):</span>{' '}
+            <span className={d.med10Neg !== null ? 'text-red-300' : 'text-zinc-500'}>{pct(d.med10Neg)}</span>
+            {d.med10Neg === null && <span className="text-zinc-600"> ({d.n10Neg})</span>}
+          </div>
+        </div>
+        {d.next && (
+          <div className="tabular-nums" title="Ближайшая объявленная дата публикации отчёта (календарь Т-Банка): в этот день/на следующий ожидается реакция">
+            <span className="text-zinc-500">Следующий отчёт:</span>{' '}
+            <span className="text-amber-300">{d.next.date}</span>{' '}
+            <span className="text-zinc-600">· через {d.next.daysLeft} дн.</span>
+          </div>
+        )}
+      </div>
+      <div className="mt-1.5 text-[10px] text-zinc-600">
+        PEAD (post-earnings announcement drift): после сильной реакции цена часто продолжает ход в ту же сторону несколько баров. Медианы считаются только по ЗАВЕРШЁННЫМ горизонтам этой бумаги — историческая фактура, не обещание.
+      </div>
+    </div>
+  )
+}
+
+/** Партия X3 (tv-research 2026-12-15): разложение дневной доходности
+ *  «ночь против дня» — где «живёт» ход бумаги: в межсессионных гэпах или
+ *  внутри сессии. Защитный дефолт: блобы до партии X не несут flow.oni. */
+function OniCard({ flow }: { flow: FlowContext }) {
+  const d = flow.oni
+  if (!d || d.n === 0) return null
+  const pct = (v: number | null) => (v === null ? '—' : `${v > 0 ? '+' : ''}${v.toFixed(2)}%`)
+  const share = d.gapShare !== null ? Math.round(d.gapShare * 100) : null
+  return (
+    <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
+      <div className="flex items-center gap-2">
+        <Activity className="w-4 h-4 text-zinc-400" />
+        <span className="text-[11px] uppercase tracking-wider text-zinc-400">Ночь против дня</span>
+        <Badge variant="outline" className="text-[9px] px-1 py-0 border-zinc-600 text-zinc-400" title={`Баров в разложении: ${d.n} (окно ${d.windowBars} подтверждённых дневных баров)`}>
+          {d.n} бар.
+        </Badge>
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[10px] text-zinc-400">
+        <div className="tabular-nums" title={`Медианный межсессионный гэп (закрытие → следующее открытие) за ${d.n} баров`}>
+          <span className="text-zinc-500">Медиана гэпа:</span> <span className="text-zinc-200">{pct(d.medGap)}</span>
+        </div>
+        <div className="tabular-nums" title={`Медианный интрадей-ход (открытие → закрытие) за ${d.n} баров`}>
+          <span className="text-zinc-500">Медиана дня:</span> <span className="text-zinc-200">{pct(d.medDay)}</span>
+        </div>
+        <div className="tabular-nums" title={`Доля ночных движений в сумме |гэп|+|интрадей| окна (0–100%): где «живёт» ход этой бумаги. Высокая доля — ход переносится через ночь, внутри сессии цена идёт тише`}>
+          <span className="text-zinc-500">Ход в гэпах:</span>{' '}
+          <span className={share !== null && share >= 50 ? 'text-amber-300' : 'text-zinc-200'}>{share !== null ? `${share}%` : '—'}</span>
+        </div>
+        <div className="tabular-nums" title="Сколько баров открывались гэпом вверх/вниз">
+          <span className="text-zinc-500">Гэпов ↑/↓:</span> <span className="text-zinc-200">{d.gapUp}/{d.gapDown}</span>
+        </div>
+        <div className="col-span-2 tabular-nums" title="Последний бар: гэп на открытии и ход внутри сессии">
+          <span className="text-zinc-500">Последний бар:</span>{' '}
+          <span className="text-zinc-200">гэп {pct(d.lastGap)} · день {pct(d.lastDay)}</span>
+        </div>
+      </div>
+      <div className="mt-1.5 text-[10px] text-zinc-600">
+        «Ночь» = межсессионный гэп между закрытием и следующим открытием: вечерняя сессия МосБиржи (19:00–23:50 МСК) входит в дневной бар, поэтому астрономической ночи здесь нет. Исследования (Lou/Polk/Skouras 2019) показывают устойчивые различия ночной и дневной доходностей — это контекст, не сигнал.
+      </div>
+    </div>
+  )
+}
+
+/** Партия Y1 (tv-research 2026-12-16): парный спред с топ-коррелированным
+ *  соседом — β, z-score спреда и half-life возврата к среднему (OU).
+ *  Защитный дефолт: блобы до партии Y не несут flow.pairSpread; без пары
+ *  с устойчивой связью (corr ниже порога) карточка честно не рисуется. */
+function PairSpreadCard({ flow }: { flow: FlowContext }) {
+  const d = flow.pairSpread
+  if (!d) return null
+  const num = (v: number, s = 2) => (Number.isFinite(v) ? v.toFixed(s) : '—')
+  const pct = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(2)}%`
+  const stretched = Math.abs(d.z) >= 2
+  return (
+    <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
+      <div className="flex items-center gap-2">
+        <Combine className="w-4 h-4 text-zinc-400" />
+        <span className="text-[11px] uppercase tracking-wider text-zinc-400">Парный спред</span>
+        <Badge
+          variant="outline"
+          className="text-[9px] px-1 py-0 border-zinc-600 text-zinc-400"
+          title={`Партнёр — топ-коррелированный сосед вселенной по дневным доходностям общих торговых дней (та же математика, что у корреляций сканера). Отбор: corr ≥ ${num(d.corrGate)}; у пары corr ${num(d.corr)} на ${d.nBars} общих днях.`}
+        >
+          с {d.partnerTicker} · corr {num(d.corr)}
+        </Badge>
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[10px] text-zinc-400">
+        <div className="tabular-nums" title={`β спреда = cov(r_бумаги, r_партнёра) ÷ var(r_партнёра) — чувствительность бумаги к партнёру (та же формула, что у беты против IMOEX)`}>
+          <span className="text-zinc-500">β к партнёру:</span> <span className="text-zinc-200">{num(d.beta)}</span>
+        </div>
+        <div className="tabular-nums" title={`Z-score текущего спреда против среднего окна ${d.windowBars} баров: |z| ≥ 2 — соотношение растянуто от своей нормы заметно сильнее обычного`}>
+          <span className="text-zinc-500">Z спреда:</span>{' '}
+          <span className={stretched ? 'text-amber-300' : 'text-zinc-200'}>{num(d.z)}</span>
+        </div>
+        <div className="tabular-nums" title={`Расхождение от среднего спреда, лог-приближение % цены бумаги: положительное — бумага «дороже» нормы относительно партнёра, отрицательное — «дешевле»`}>
+          <span className="text-zinc-500">Расхождение:</span>{' '}
+          <span className={stretched ? 'text-amber-300' : 'text-zinc-200'}>{pct(d.gapPct)}</span>
+        </div>
+        <div className="tabular-nums" title={d.halfLifeBars !== null ? `Half-life возврата спреда к среднему (Ornstein-Uhlenbeck, вся серия ${d.nBars} баров): θ < 0 — за ~${Math.round(d.halfLifeBars)} баров расхождение в среднем halves` : 'θ ≥ 0: возврата к среднему нет (случайный блуждатель или расходящийся спред) — честный прочерк'}>
+          <span className="text-zinc-500">Half-life:</span>{' '}
+          <span className={d.halfLifeBars !== null ? 'text-zinc-200' : 'text-zinc-500'}>
+            {d.halfLifeBars !== null ? `${Math.round(d.halfLifeBars)} бар.` : '— (нет возврата)'}
+          </span>
+        </div>
+      </div>
+      <div className="mt-1.5 text-[10px] text-zinc-600">
+        Спред = ln(бумага) − β·ln(партнёр). Высокая корреляция НЕ гарантирует коинтеграцию (ADF-тест не строится) — это контекст расхождения пары, не арбитражный сигнал.
+      </div>
+    </div>
+  )
+}
+
+/** Партия Y2 (tv-research 2026-12-16): Ulcer Index (Martin 1987) — downside
+ *  риск через ГЛУБИНУ и ДЛИТЕЛЬНОСТЬ просадок окна 63 (~квартал) + Martin
+ *  ratio. Защитный дефолт: блобы до партии Y не несут flow.ulcer. */
+function UlcerCard({ flow }: { flow: FlowContext }) {
+  const d = flow.ulcer
+  if (!d || d.windowBars < 2) return null
+  const pct = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(2)}%`
+  const tone = d.ui > 5 ? 'text-amber-300' : d.ui <= 2 ? 'text-teal-300' : 'text-zinc-200'
+  return (
+    <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
+      <div className="flex items-center gap-2">
+        <ShieldCheck className="w-4 h-4 text-zinc-400" />
+        <span className="text-[11px] uppercase tracking-wider text-zinc-400">Ulcer Index</span>
+        <Badge variant="outline" className="text-[9px] px-1 py-0 border-zinc-600 text-zinc-400" title={`Глубина окна: ${d.windowBars} подтверждённых дневных баров (полное окно — 63 ≈ квартал)`}>
+          {d.windowBars} бар.
+        </Badge>
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[10px] text-zinc-400">
+        <div className="tabular-nums" title={`UI = √(средний квадрат дневных просадок от максимума закрытий окна), % — «ожидаемая просадка»: ≤2% спокойно, >5% — цена глубоко и подолгу живёт под максимумом`}>
+          <span className="text-zinc-500">UI:</span> <span className={tone}>{d.ui.toFixed(2)}%</span>
+        </div>
+        <div className="tabular-nums" title={`Худший день окна: максимальная просадка закрытия от текущего максимума, %`}>
+          <span className="text-zinc-500">Худший день:</span> <span className="text-red-300">{pct(d.maxDD)}</span>
+        </div>
+        <div className="tabular-nums" title={`Суммарный ход окна, % — числитель Martin ratio`}>
+          <span className="text-zinc-500">Ход окна:</span>{' '}
+          <span className={d.totalReturn >= 0 ? 'text-teal-300' : 'text-red-300'}>{pct(d.totalReturn)}</span>
+        </div>
+        <div className="tabular-nums" title={d.martin !== null ? `Martin ratio = ход окна ÷ UI — доходность на единицу просадочного риска (безрисковая ставка = 0); выше — ход давался без глубоких просадок` : 'UI ≈ 0: цена всё окно делала новые максимумы — деление нечестно, прочерк'}>
+          <span className="text-zinc-500">Martin ratio:</span>{' '}
+          <span className={d.martin !== null ? 'text-zinc-200' : 'text-zinc-500'}>{d.martin !== null ? d.martin.toFixed(2) : '—'}</span>
+        </div>
+      </div>
+      <div className="mt-1.5 text-[10px] text-zinc-600">
+        UI взвешивает КАЖДЫЙ день под максимумом окна (глубина × длительность), в отличие от ATR (размах одного бара) и VixFix (паника от 22-барного максимума). Контекст риска позиции, не сигнал входа.
+      </div>
+    </div>
+  )
+}
+
 function LevelsSkeleton() {
   return (
     <div className="space-y-3 pt-1">
@@ -862,6 +1061,10 @@ const LEVELS_HELP: { term: string; text: string }[] = [
   { term: 'Конфлюенс уровней', text: 'Кластер цен, где в радиусе 0.5×ATR14 сходятся НЕСКОЛЬКО независимых источников: движок S/R, naked POC, круглые уровни, пулы EQH/EQL, AVWAP, уровни недели/месяца, экстремум года, фибо-ретрейсменты. Счёт ×N = число РАЗНЫХ источников; ×3+ — самые значимые зоны. Перекрытие расчётов, не гарантия.' },
   { term: 'Гэпы на дивидендах', text: 'Гэп ВНИЗ на открытии в первые 10 календарных дней после дивидендной отсечки (последний день покупки): пер-символьная статистика закрытий — доля закрывшихся, медиана баров до закрытия, средний размер. Полный календарь — во вкладке «Дивы».' },
   { term: 'Авто-Фибо', text: 'Уровни ретрейсмента 0.382/0.5/0.618/0.786 последней ПОДТВЕРЖДЁННОЙ свинг-ноги (два противоположных пивота-фрактала — пивот виден только после двух баров после него, не перерисовывается). Зона 0.5–0.618 — «золотая», классическое место возобновления хода; счёт касаний — как у круглых уровней.' },
+  { term: 'Дрейф после отчётов', text: 'PEAD (post-earnings announcement drift): реакция первого торгового бара после даты публикации отчёта и медианные ходы закрытия за 5/10 баров после неё — отдельно после реакций вверх и вниз. Медианы считаются только по ЗАВЕРШЁННЫМ горизонтам этой бумаги (≥3 наблюдений, иначе прочерк) — историческая фактура, не обещание; даты отчётов — календарь Т-Банка.' },
+  { term: 'Ночь против дня', text: 'Разложение дневной доходности: межсессионный гэп (закрытие → следующее открытие) и интрадей-ход (открытие → закрытие). «Ход в гэпах» — доля ночных движений в сумме |движений| окна: высокая — ход переносится через ночь, внутри сессии цена идёт тише. Оговорка: вечерняя сессия МосБиржи входит в дневной бар, поэтому «ночь» — межсессионный гэп, а не астрономические ночные часы.' },
+  { term: 'Парный спред', text: 'Партнёр — самая коррелированная бумага вселенной по дневным доходностям общих торговых дней (отбор без провайдерских вызовов — по SQLite-кэшу). Спред = ln(бумага) − β·ln(партнёр); z показывает, насколько текущее соотношение растянуто от своей нормы (|z| ≥ 2 — заметное расхождение). Half-life (Ornstein-Uhlenbeck) — средняя скорость возврата спреда; θ ≥ 0 (блуждание или расхождение) — возврата нет, честный прочерк. ВАЖНО: высокая корреляция не гарантирует коинтеграцию — контекст, не арбитражный сигнал.' },
+  { term: 'Ulcer Index', text: 'Downside-риск через глубину и длительность просадок (Martin 1987): каждый день окна 63 взвешивается своей просадкой от максимума закрытий; UI = √(средний квадрат просадок) — «ожидаемая просадка» в %. Отличие от ATR: ATR — размах одного бара, UI — насколько глубоко и долго цена живёт под максимумом. Martin ratio = ход окна ÷ UI — доходность на единицу просадочного риска (UI ≈ 0 — прочерк).' },
   { term: 'Целостность данных', text: 'Самопроверка дневной серии, на которой считаются уровни: дубли времени, нарушения порядка, битые OHLC — однозначный брак записей; счётчик будних дней между барами показывает длинные разрывы календаря (обрыв провайдера или праздники — новогодние каникулы тоже дают большой разрыв). Всё зелёное — данным можно доверять.' },
 ]
 
@@ -930,7 +1133,7 @@ export function LevelsTab({ result, loading }: Props) {
     ...(result.profile ? ['POC'] : []),
     ...(result.profile?.anatomy ? ['Анатомия профиля', 'VAH/VAL'] : []),
     ...(result.htf ? ['Контекст дня'] : []),
-    ...(result.flow ? ['Структура и поток', 'Ликвидность и магниты', 'Якоря и периоды', '52-недельный якорь', 'Круглые уровни', 'Качество тренда', 'Паника продаж', 'Недельные пивоты', 'Конфлюенс уровней', 'Гэпы на дивидендах', 'Авто-Фибо', 'Целостность данных'] : []),
+    ...(result.flow ? ['Структура и поток', 'Ликвидность и магниты', 'Якоря и периоды', '52-недельный якорь', 'Круглые уровни', 'Качество тренда', 'Паника продаж', 'Недельные пивоты', 'Конфлюенс уровней', 'Гэпы на дивидендах', 'Авто-Фибо', 'Целостность данных', ...(result.flow.pead ? ['Дрейф после отчётов'] : []), ...(result.flow.oni && result.flow.oni.n > 0 ? ['Ночь против дня'] : []), ...(result.flow.pairSpread ? ['Парный спред'] : []), ...(result.flow.ulcer && result.flow.ulcer.windowBars >= 63 ? ['Ulcer Index'] : [])] : []),
   ]
   return (
     <ScrollArea className="h-full min-h-0">
@@ -990,6 +1193,10 @@ export function LevelsTab({ result, loading }: Props) {
         {result.flow && <DivGapCard flow={result.flow} fp={fp} />}
         {result.flow && <FibCard flow={result.flow} fp={fp} lastClose={lastClose} />}
         {result.flow && <IntegrityCard flow={result.flow} />}
+        {result.flow && <PeaCard flow={result.flow} />}
+        {result.flow && <OniCard flow={result.flow} />}
+        {result.flow && <PairSpreadCard flow={result.flow} />}
+        {result.flow && <UlcerCard flow={result.flow} />}
         {result.flow && <LiquidityCard flow={result.flow} fp={fp} />}
         {result.flow && <AnchorsCard flow={result.flow} fp={fp} />}
         {(result.stats.magnetUp !== null || result.stats.magnetDn !== null) && (
