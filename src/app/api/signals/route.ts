@@ -3,7 +3,7 @@ import { db } from '@/lib/db'
 import { parseLimit, readRateLimit } from '@/lib/server/api-guard'
 import { ensureStrategyModel } from '@/lib/ml/strategy'
 import { getCandles, splitConfirmedBars } from '@/lib/data'
-import { tradePlan } from '@/lib/flow-structure'
+import { tradePlan, planOutcome } from '@/lib/flow-structure'
 
 export const dynamic = 'force-dynamic'
 
@@ -49,15 +49,23 @@ export async function GET(req: NextRequest) {
       take: limit,
     })
 
-    // ---- Партия H1: план сделки по тройному барьеру ----
+    // ---- Партия H1: план сделки по тройному барьеру + статус исхода ----
     // Для подтверждённых MEGA_UP считаем TP (+1.5·ATR14 сигнального бара),
     // SL (−1.0·ATR) и Chandelier-стоп (максимум хаев со сигнала − 3·ATR) —
     // те же барьеры, что и в ML-метке (lib/ml/strategy.ts): карточка сигнала
-    // показывает «судьбу сделки по правилам». Свежесть: строки старше 15
-    // дневных баров plan не получают (сделка давно разрешилась вертикалью).
+    // показывает «судьбу сделки по правилам». planOutcome помечает исход:
+    // первый подтверждённый бар после сигнала, коснувшийся барьера, закрывает
+    // сделку (стоп/тейк) — закрытые строки клиент убирает из активной ленты.
+    // Свежесть: строки старше 15 дневных баров план получают ТОЛЬКО когда
+    // сделка уже разрешилась барьером — иначе старый сигнал с сработавшим
+    // стопом навсегда висел бы в ленте как активный.
     // Свечи кэшируются провайдером — на ленте ≤200 строк это несколько
     // чтений кэша, пул ограничен 4 воркерами.
-    const planBySignal = new Map<string, ReturnType<typeof tradePlan>>()
+    type PlanWithStatus = NonNullable<ReturnType<typeof tradePlan>> & {
+      status: 'open' | 'tp' | 'sl'
+      exitBars: number | null
+    }
+    const planBySignal = new Map<string, PlanWithStatus>()
     const planSymbols = [...new Set(rows.filter((r) => r.type === 'MEGA_UP').map((r) => r.symbolId))]
     const planQueue = [...planSymbols]
     const planWorkers = Array.from({ length: Math.min(4, planQueue.length) }, async () => {
@@ -72,9 +80,14 @@ export async function GET(req: NextRequest) {
           for (const r of rows) {
             if (r.symbolId !== sid || r.type !== 'MEGA_UP') continue
             const idx = confirmed.findIndex((b) => Math.floor(b.time / 1000) === r.barTime)
-            if (idx < 0 || confirmed.length - 1 - idx > 15) continue
+            if (idx < 0) continue
             const plan = tradePlan(confirmed, idx)
-            if (plan) planBySignal.set(`${r.symbolId}|${r.barTime}`, plan)
+            if (!plan) continue
+            const outcome = planOutcome(confirmed, idx, plan.tp, plan.sl)
+            // старше 15 баров — план только для уже закрытых сделок (стоп/тейк):
+            // без барьера старая строка остаётся без плана, как раньше
+            if (confirmed.length - 1 - idx > 15 && outcome.status === 'open') continue
+            planBySignal.set(`${r.symbolId}|${r.barTime}`, { ...plan, status: outcome.status, exitBars: outcome.exitBars })
           }
         } catch {
           // инструмент недоступен — строка остаётся без плана (честный прочерк)
