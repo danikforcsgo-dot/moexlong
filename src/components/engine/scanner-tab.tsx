@@ -46,7 +46,7 @@ interface Props {
   smt?: ScanSmt | null
 }
 
-type SortBy = 'ticker' | 'movers' | 'turnover' | 'volatility' | 'levels' | 'probwin' | 'rs' | 'er' | 'corr' | 'compo'
+type SortBy = 'ticker' | 'movers' | 'turnover' | 'volatility' | 'levels' | 'probwin' | 'rs' | 'er' | 'corr' | 'compo' | 'beta'
 type Dir = 'all' | 'gain' | 'loss'
 type Mtf = 'all' | 'bull' | 'bear'
 type Sector = string // 'all' или id из SECTORS (валидация в loadScannerFilters)
@@ -72,6 +72,8 @@ const SORT_OPTS: { id: SortBy; label: string }[] = [
   { id: 'corr', label: 'Корреляция' },
   // партия Q2: композитный ранг — средний перцентиль RS/ЭР/12м/52н
   { id: 'compo', label: 'Композит' },
+  // партия X2: бета против IMOEX (систематический риск: β>1 усиливает рынок, β<1 сглаживает)
+  { id: 'beta', label: 'Бета' },
 ]
 
 const VALUE_OPTS: { id: number; label: string }[] = [
@@ -128,6 +130,7 @@ interface ScannerFilters {
   rs: Rs
   minEr: number
   corr: Corr
+  beta: BetaF
   auto: boolean
 }
 
@@ -149,6 +152,7 @@ function loadScannerFilters(): ScannerFilters | null {
       rs: s.rs && RS_OPTS.some((o) => o.id === s.rs) ? s.rs : 'all',
       minEr: typeof s.minEr === 'number' && ER_OPTS.some((o) => o.id === s.minEr) ? s.minEr : 0,
       corr: s.corr && CORR_OPTS.some((o) => o.id === s.corr) ? s.corr : 'all',
+      beta: s.beta && BETA_OPTS.some((o) => o.id === s.beta) ? s.beta : 'all',
       auto: typeof s.auto === 'boolean' ? s.auto : false,
     }
   } catch {
@@ -200,6 +204,20 @@ const CORR_OPTS: { id: Corr; label: string }[] = [
   { id: 'low', label: 'див. ≤0.3' },
 ]
 
+// партия X2: фильтр беты против IMOEX (окно 60 дневных доходностей, ≥50 общих
+// дней с индексом). β≥1.2 — бумага усиливает ходы индекса заметно сильнее
+// среднего (агрессивная часть портфеля), β≤0.8 — сглаживает (защитная).
+// null-строки (нет полного окна/индекс недоступен) при активном фильтре
+// скрываются — «нет данных» не маскируется.
+type BetaF = 'all' | 'high' | 'low'
+const BETA_HIGH_ROW = 1.2
+const BETA_LOW_ROW = 0.8
+const BETA_OPTS: { id: BetaF; label: string }[] = [
+  { id: 'all', label: 'Бета: все' },
+  { id: 'high', label: 'агрессив ≥1.2' },
+  { id: 'low', label: 'защит ≤0.8' },
+]
+
 // партия P4: ИМЕНОВАННЫЕ пресеты фильтров сканера — готовые экраны под задачи
 // («ликвидные в тренде», «спекулятивные движения», «рядом с уровнями»…).
 // Хранение в localStorage рядом с текущими фильтрами (J3); валидация набора
@@ -227,6 +245,7 @@ function sanitizeFilters(f: Partial<ScannerFilters> | undefined): ScannerFilters
     rs: f.rs && RS_OPTS.some((o) => o.id === f.rs) ? f.rs : 'all',
     minEr: typeof f.minEr === 'number' && ER_OPTS.some((o) => o.id === f.minEr) ? f.minEr : 0,
     corr: f.corr && CORR_OPTS.some((o) => o.id === f.corr) ? f.corr : 'all',
+    beta: f.beta && BETA_OPTS.some((o) => o.id === f.beta) ? f.beta : 'all',
     auto: typeof f.auto === 'boolean' ? f.auto : false,
   }
 }
@@ -304,6 +323,12 @@ function corrKey(row: ScanRow): number {
 /** партия Q2: композитный ранг — строки без оценки (метрик < 2) в конец */
 function compoKey(row: ScanRow): number {
   return row.compo != null && Number.isFinite(row.compo) ? row.compo : -1
+}
+
+/** партия X2: бета против IMOEX — строки без оценки (нет полного окна/индекс
+ *  недоступен) в конец, честный прочерк не маскируется под безрисковую β=0 */
+function betaKey(row: ScanRow): number {
+  return row.beta?.beta != null && Number.isFinite(row.beta.beta) ? row.beta.beta : -1
 }
 
 /** P(win) badge color buckets: ≥55% bullish teal, ≤45% bearish red, middle —
@@ -413,7 +438,7 @@ function exportScannerCsv(rows: ScanRow[]): void {
   const headers = [
     'Тикер', 'Имя', 'Цена', 'Δ%', 'ATR%', 'Оборот ₽', 'Оборот оценка (~)', 'POC',
     'S', 'S счёт', 'S ATR', 'R', 'R счёт', 'R ATR', 'Уровней S', 'Уровней R',
-    'ЭР20', 'RS20 п.п.', '12м %', 'Ср. корр.', 'Топ-сосед', 'Корр. соседа', 'Композит', 'P(win)', 'МТФ фон', 'МТФ POC выше', 'Сектор',
+    'ЭР20', 'RS20 п.п.', '12м %', 'Ср. корр.', 'Топ-сосед', 'Корр. соседа', 'Композит', 'Бета', 'Корр. с IMOEX', 'UI%', 'Худш. день %', 'Martin', 'Оборот/ход ₽', 'P(win)', 'МТФ фон', 'МТФ POC выше', 'Сектор',
     'Событие', 'Время события МСК', 'Детали события',
   ]
   const data = rows.map((r) => [
@@ -440,6 +465,12 @@ function exportScannerCsv(rows: ScanRow[]): void {
     r.corr?.top?.[0]?.ticker ?? null,
     r.corr?.top?.[0]?.corr ?? null,
     r.compo,
+    r.beta?.beta ?? null,
+    r.beta?.corrIdx ?? null,
+    r.ulcer?.ui ?? null,
+    r.ulcer?.maxDD ?? null,
+    r.ulcer?.martin ?? null,
+    r.liqMove?.rubPerPct ?? null,
     r.probWin != null && Number.isFinite(r.probWin) ? Math.round(r.probWin * 100) : null,
     r.mtf?.iv ?? null,
     r.mtf ? (r.mtf.above ? 'да' : 'нет') : null,
@@ -474,6 +505,8 @@ export function ScannerTab({ rows, breadth, loading, onRefresh, watchlist, onTog
   const [minEr, setMinEr] = useState(savedFilters?.minEr ?? 0)
   // партия Q1: фильтр концентрации (высокая ≥0.6 / низкая ≤0.3 средней корреляции)
   const [corrF, setCorrF] = useState<Corr>(savedFilters?.corr ?? 'all')
+  // партия X2: фильтр беты против IMOEX (агрессив ≥1.2 / защит ≤0.8)
+  const [betaF, setBetaF] = useState<BetaF>(savedFilters?.beta ?? 'all')
   // auto-refresh: while the tab is open, re-scan every 60s during the trading
   // session (skips hidden tabs and never stacks a second scan on top of one)
   const [auto, setAuto] = useState(savedFilters?.auto ?? false)
@@ -492,12 +525,12 @@ export function ScannerTab({ rows, breadth, loading, onRefresh, watchlist, onTog
     try {
       localStorage.setItem(
         SCAN_FILTERS_LS_KEY,
-        JSON.stringify({ sortBy, dir, minValue, minAtr, minChg, maxGap, mtf, sector, rs, minEr, corr: corrF, auto }),
+        JSON.stringify({ sortBy, dir, minValue, minAtr, minChg, maxGap, mtf, sector, rs, minEr, corr: corrF, beta: betaF, auto }),
       )
     } catch {
       // quota/private mode — filters just don't persist
     }
-  }, [sortBy, dir, minValue, minAtr, minChg, maxGap, mtf, sector, rs, minEr, corrF, auto])
+  }, [sortBy, dir, minValue, minAtr, minChg, maxGap, mtf, sector, rs, minEr, corrF, betaF, auto])
   useEffect(() => {
     if (!auto) return
     const t = setInterval(() => {
@@ -534,6 +567,9 @@ export function ScannerTab({ rows, breadth, loading, onRefresh, watchlist, onTog
       // фильтре скрываются, «нет данных» не маскируется под концентрацию/диверсификатор
       if (corrF === 'high' && !(r.corr?.avg != null && r.corr.avg >= CORR_HIGH_ROW)) return false
       if (corrF === 'low' && !(r.corr?.avg != null && r.corr.avg <= CORR_LOW_ROW)) return false
+      // партия X2: бета (null-строки скрываются при активном фильтре)
+      if (betaF === 'high' && !(r.beta?.beta != null && r.beta.beta >= BETA_HIGH_ROW)) return false
+      if (betaF === 'low' && !(r.beta?.beta != null && r.beta.beta <= BETA_LOW_ROW)) return false
       return true
     })
     out = [...out].sort((a, b) => {
@@ -556,20 +592,22 @@ export function ScannerTab({ rows, breadth, loading, onRefresh, watchlist, onTog
           return corrKey(b) - corrKey(a)
         case 'compo':
           return compoKey(b) - compoKey(a)
+        case 'beta':
+          return betaKey(b) - betaKey(a)
         default:
           return a.ticker.localeCompare(b.ticker)
       }
     })
     return out
-  }, [rows, sortBy, dir, minValue, minAtr, minChg, mtf, maxGap, sector, rs, minEr, corrF])
+  }, [rows, sortBy, dir, minValue, minAtr, minChg, mtf, maxGap, sector, rs, minEr, corrF, betaF])
 
   const filtered = view.length !== rows.length
 
   // партия P4: активный пресет = имя снимка, чьи фильтры ПОЛНОСТЬЮ совпадают
   // с текущими (производное значение — см. комментарий у activePresetSnap)
   const currentFilters = useMemo(
-    () => ({ sortBy, dir, minValue, minAtr, minChg, maxGap, mtf, sector, rs, minEr, corr: corrF, auto }),
-    [sortBy, dir, minValue, minAtr, minChg, maxGap, mtf, sector, rs, minEr, corrF, auto],
+    () => ({ sortBy, dir, minValue, minAtr, minChg, maxGap, mtf, sector, rs, minEr, corr: corrF, beta: betaF, auto }),
+    [sortBy, dir, minValue, minAtr, minChg, maxGap, mtf, sector, rs, minEr, corrF, betaF, auto],
   )
   const filtersEq = (a: ScannerFilters, b: ScannerFilters): boolean =>
     a.sortBy === b.sortBy &&
@@ -583,6 +621,7 @@ export function ScannerTab({ rows, breadth, loading, onRefresh, watchlist, onTog
     a.rs === b.rs &&
     a.minEr === b.minEr &&
     a.corr === b.corr &&
+    a.beta === b.beta &&
     a.auto === b.auto
   const activePreset = activePresetSnap !== null && filtersEq(activePresetSnap.f, currentFilters) ? activePresetSnap.name : null
 
@@ -599,6 +638,7 @@ export function ScannerTab({ rows, breadth, loading, onRefresh, watchlist, onTog
     setRs(p.f.rs)
     setMinEr(p.f.minEr)
     setCorrF(p.f.corr)
+    setBetaF(p.f.beta)
     setAuto(p.f.auto)
     setActivePresetSnap(p)
   }
@@ -609,7 +649,7 @@ export function ScannerTab({ rows, breadth, loading, onRefresh, watchlist, onTog
     // не то, чего ждут от «экрана» фильтров (auto сохраняется отдельно в J3)
     const rec: ScannerPreset = {
       name,
-      f: { sortBy, dir, minValue, minAtr, minChg, maxGap, mtf, sector, rs, minEr, corr: corrF, auto: false },
+      f: { sortBy, dir, minValue, minAtr, minChg, maxGap, mtf, sector, rs, minEr, corr: corrF, beta: betaF, auto: false },
     }
     const next = [...presets]
     const idx = next.findIndex((p) => p.name === name)
@@ -852,6 +892,8 @@ export function ScannerTab({ rows, breadth, loading, onRefresh, watchlist, onTog
           <FilterSelect value={minEr} options={ER_OPTS} onChange={setMinEr} ariaLabel="Минимальная эффективность тренда ER" />
           {/* партия Q1: фильтр концентрации по средней корреляции */}
           <StrSelect value={corrF} options={CORR_OPTS} onChange={setCorrF} ariaLabel="Концентрация (средняя корреляция с вселенной)" />
+          {/* партия X2: бета против IMOEX (агрессив/защит) */}
+          <StrSelect value={betaF} options={BETA_OPTS} onChange={setBetaF} ariaLabel="Бета против индекса МосБиржи" />
           {/* партия P4: выбор именованного пресета фильтров */}
           <select
             value={activePreset ?? ''}
@@ -1151,6 +1193,60 @@ export function ScannerTab({ rows, breadth, loading, onRefresh, watchlist, onTog
                         }
                       >
                         Q {Math.round(row.compo)}
+                      </Badge>
+                    )}
+                    {/* партия X2: бета против IMOEX (систематический риск) */}
+                    {row.beta?.beta != null && Number.isFinite(row.beta.beta) && (
+                      <Badge
+                        variant="outline"
+                        className={`text-[9px] px-1 py-0 tabular-nums ${row.beta.beta >= BETA_HIGH_ROW ? 'border-amber-500/50 text-amber-300' : row.beta.beta <= BETA_LOW_ROW ? 'border-teal-600/50 text-teal-300' : 'border-zinc-600 text-zinc-300'}`}
+                        title={
+                          `Бета против индекса МосБиржи: ${row.beta.beta.toFixed(2)} — cov(r_бумаги, r_IMOEX) ÷ var(r_IMOEX) по ${row.beta.n} общим торговым дням (то же окно 60 дневных доходностей, что у корреляций). ` +
+                          `Синхронность с индексом corrIdx ${row.beta.corrIdx.toFixed(2)}. ` +
+                          (row.beta.beta >= BETA_HIGH_ROW
+                            ? 'Агрессивная: усиливает ходы индекса — при рыночной просадке упадёт сильнее; размер позиции разумно соразмерно уменьшить. '
+                            : row.beta.beta <= BETA_LOW_ROW
+                              ? 'Защитная: сглаживает ходы индекса — разбавляет рыночный риск портфеля. '
+                              : 'Ходит примерно с рынком. ') +
+                          'Риск-метрика для позиционирования, не сигнал входа.'
+                        }
+                      >
+                        β {row.beta.beta.toFixed(2)}
+                      </Badge>
+                    )}
+                    {/* партия Y2: Ulcer Index — downside риск (глубина × длительность просадок) */}
+                    {row.ulcer && (
+                      <Badge
+                        variant="outline"
+                        className={`text-[9px] px-1 py-0 tabular-nums ${row.ulcer.ui > 5 ? 'border-amber-500/50 text-amber-300' : row.ulcer.ui <= 2 ? 'border-teal-600/50 text-teal-300' : 'border-zinc-600 text-zinc-300'}`}
+                        title={
+                          `Ulcer Index ${row.ulcer.ui.toFixed(2)}% за окно ${row.ulcer.windowBars} дневных баров (Martin 1987): каждый день окна взвешен своей просадкой от максимума закрытий — «ожидаемая просадка» глубины × длительности. ` +
+                          `Худший день окна ${row.ulcer.maxDD.toFixed(2)}%; ход окна ${(row.ulcer.totalReturn > 0 ? '+' : '') + row.ulcer.totalReturn.toFixed(2)}%; ` +
+                          (row.ulcer.martin !== null
+                            ? `Martin ratio ${row.ulcer.martin.toFixed(2)} (ход окна ÷ UI — доходность на единицу просадочного риска). `
+                            : 'UI ≈ 0 — цена всё окно делала новые максимумы, Martin прочерк. ') +
+                          (row.ulcer.ui > 5
+                            ? 'Глубокие/долгие просадки — риск-метрика для позиционирования, не сигнал входа.'
+                            : row.ulcer.ui <= 2
+                              ? 'Просадки окна неглубокие — ход давался спокойно. '
+                              : 'Умеренные просадки окна. ') +
+                          'Отличие от ATR%: ATR — размах одного бара, UI — сколько «боли» несёт вся серия под максимумом.'
+                        }
+                      >
+                        UI {row.ulcer.ui.toFixed(1)}%
+                      </Badge>
+                    )}
+                    {/* партия Y3: ликвидность хода — ₽ оборота на 1% дневного хода */}
+                    {row.liqMove && (
+                      <Badge
+                        variant="outline"
+                        className="text-[9px] px-1 py-0 tabular-nums border-zinc-600 text-zinc-300"
+                        title={
+                          `Ликвидность хода (по духу Amihud 2002 ILLIQ, медиана вместо среднего): ${fmtVol(row.liqMove.rubPerPct)} ₽ оборота на 1% дневного хода (медиана последних 20 дневных баров, тихие дни <0.2% исключены — делить шум на шум нельзя; ${row.liqMove.n} «говорящих» дней). ` +
+                          'Больше ₽ на 1% — день ходит «толстыми» деньгами (ниже цена проскальзывания для объёма); меньше — ходы делаются тонким рынком. Контекст исполнения, не сигнал.'
+                        }
+                      >
+                        {fmtVol(row.liqMove.rubPerPct)} ₽/1%
                       </Badge>
                     )}
                     <span className="text-[11px] tabular-nums text-zinc-300">{fmtPrice(row.lastClose, stepOf(row.symbolId))}</span>
