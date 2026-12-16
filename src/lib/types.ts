@@ -1102,8 +1102,9 @@ export interface SignalRow {
    *  model is defined on confirmed signals only. */
   probWin: number | null
   /** Партия H1: план сделки по тройному барьеру (TP +1.5·ATR, SL −1.0·ATR,
-   *  Chandelier-стоп от максимума хаев). Только для подтверждённых MEGA_UP
-   *  свежее ~15 баров; null — план неприменим/неактуален. */
+   *  Chandelier-стоп от максимума хаев) + статус исхода. Только для
+   *  подтверждённых MEGA_UP: свежее ~15 баров — любой статус; старше — только
+   *  если сделка уже закрылась барьером (стоп/тейк). null — план неприменим. */
   plan?: {
     entry: number
     tp: number
@@ -1111,6 +1112,8 @@ export interface SignalRow {
     chand: number
     atr: number
     barsHeld: number
+    status: 'open' | 'tp' | 'sl' // исход: сделка жива / закрыта по тейку / по стопу
+    exitBars: number | null // подтверждённых баров от сигнала до барьера; null — ещё открыта
   } | null
 }
 
