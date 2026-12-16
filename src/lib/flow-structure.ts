@@ -57,7 +57,7 @@
 // ---------------------------------------------------------------------------
 
 import { buildProfile } from '@/lib/engine'
-import type { Bar, ConfluenceKind, ConfluenceOut, ConfluenceZone, DivCutoff, DivGapOut, EngineParams, EventOut, FibOut, FlowContext, IntegrityOut, PeriodLevels } from '@/lib/types'
+import type { Bar, ConfluenceKind, ConfluenceOut, ConfluenceZone, DivCutoff, DivGapOut, EngineParams, EventOut, FibOut, FlowContext, IntegrityOut, OniOut, PairSpreadOut, PeadOut, PeriodLevels, UlcerOut } from '@/lib/types'
 
 // ---------------------------------------------------------------------------
 // общие примитивы
@@ -1516,6 +1516,385 @@ export function fibState(bars: Bar[], window = 250): FibOut | null {
   return { legLow, legHigh, dir, pivotTime: last.t, barsAgo: n - 1 - last.i, levels, windowBars: Math.min(window, n) }
 }
 
+/** X1 (tv-research 2026-12-15): пост-отчётный дрейф (PEAD). Отчётность —
+ *  календарь T-Bank GetAssetReports (даты 'YYYY-MM-DD'); отсюда честный null,
+ *  если источник недоступен. Бар реакции = ПЕРВЫЙ бар с MSK-датой ≥ даты
+ *  отчёта (публикация после звонка/утром не требует догадок о часе);
+ *  реакция = close(бар)/close(пред.) − 1; дрейф = накопленный ход закрытия
+ *  за horizon баров после бара реакции. Медианы считаются ТОЛЬКО по
+ *  завершённым горизонтам (последний отчёт с незавершённым горизонтом даёт
+ *  last.drift = null) и только при ≥ MIN_HORIZONS наблюдениях в корзине —
+ *  прочерк честнее цифры на 1–2 примерах. */
+const PEAD_MIN_HORIZONS = 3
+export function peadState(
+  bars: Bar[],
+  reportDates: string[],
+  source: string,
+  window = 250,
+): PeadOut | null {
+  if (reportDates.length === 0) return null
+  const n = bars.length
+  if (n < 30) return null
+  // даты баров серии (MSK-ISO) — индекс даты отчёта ищется бинарно/линейно
+  const barIso = bars.map((b) => mskIsoOfBar(b.time))
+  const from = Math.max(1, n - window)
+  const d5Pos: number[] = []
+  const d5Neg: number[] = []
+  const d10Pos: number[] = []
+  const d10Neg: number[] = []
+  let nEval = 0
+  let last: PeadOut['last'] = null
+  let lastIdx = -1
+  for (const rd of reportDates) {
+    // первый бар с датой ≥ даты отчёта; реакция обязана быть БЛИЗКО к дате
+    // (≤14 календарных дней: выходные/праздники) — иначе это отчёт за
+    // пределами окна, и его «реакцией» был бы произвольный первый бар окна
+    let i = -1
+    for (let k = from; k < n; k++) {
+      if (barIso[k] >= rd) {
+        i = k
+        break
+      }
+    }
+    if (i < 1) continue // реакции до окна/без предыдущего бара — не считаем
+    if ((isoUtc(barIso[i]) - isoUtc(rd)) / DAY_MS > 14) continue
+    const prevClose = bars[i - 1].close
+    if (!(prevClose > 0)) continue
+    const reaction = (bars[i].close / prevClose - 1) * 100
+    if (!Number.isFinite(reaction) || reaction === 0) continue
+    nEval += 1
+    // дрейфы: только ЗАВЕРШЁННЫЕ горизонты (i+h < n — бар i+h закрыт)
+    if (i + 5 < n) {
+      const drift = (bars[i + 5].close / bars[i].close - 1) * 100
+      ;(reaction > 0 ? d5Pos : d5Neg).push(drift)
+    }
+    if (i + 10 < n) {
+      const drift = (bars[i + 10].close / bars[i].close - 1) * 100
+      ;(reaction > 0 ? d10Pos : d10Neg).push(drift)
+    }
+    // last — самый свежий отчёт с баром реакции (дрейфы null при незавершённом горизонте)
+    if (i > lastIdx) {
+      lastIdx = i
+      last = {
+        date: rd,
+        reaction,
+        drift5: i + 5 < n ? (bars[i + 5].close / bars[i].close - 1) * 100 : null,
+        drift10: i + 10 < n ? (bars[i + 10].close / bars[i].close - 1) * 100 : null,
+      }
+    }
+  }
+  const med = (arr: number[]): number | null => {
+    if (arr.length < PEAD_MIN_HORIZONS) return null
+    const s = [...arr].sort((a, b) => a - b)
+    return s[Math.floor(s.length / 2)]
+  }
+  // ближайшая объявленная дата отчёта (сегодня и позже, МСК)
+  const todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow' }).format(new Date())
+  const upcoming = [...reportDates].filter((d) => d >= todayIso).sort((a, b) => a.localeCompare(b))[0] ?? null
+  return {
+    n: nEval,
+    med5Pos: med(d5Pos),
+    med5Neg: med(d5Neg),
+    med10Pos: med(d10Pos),
+    med10Neg: med(d10Neg),
+    n5Pos: d5Pos.length,
+    n5Neg: d5Neg.length,
+    n10Pos: d10Pos.length,
+    n10Neg: d10Neg.length,
+    last,
+    next: upcoming
+      ? { date: upcoming, daysLeft: Math.round((isoUtc(upcoming) - isoUtc(todayIso)) / DAY_MS) }
+      : null,
+    source,
+  }
+}
+
+/** X3 (tv-research 2026-12-15): разложение дневной доходности «ночь против
+ *  дня». Гэп = open[i]/close[i−1] − 1, интрадей = close[i]/open[i] − 1.
+ *  Медианы — со знаком; gapShare — доля |гэп| в сумме |движений| окна
+ *  (где «живёт» ход бумаги: в межсессионных гэпах или внутри сессии).
+ *  Чистая функция подтверждённых баров — без взгляда в будущее. */
+export function oniState(bars: Bar[], window = 250): OniOut {
+  const n = bars.length
+  const from = Math.max(1, n - window)
+  const gaps: number[] = []
+  const days: number[] = []
+  let absGapSum = 0
+  let absDaySum = 0
+  let gapUp = 0
+  let gapDown = 0
+  let lastGap: number | null = null
+  let lastDay: number | null = null
+  for (let i = from; i < n; i++) {
+    const pc = bars[i - 1].close
+    const op = bars[i].open
+    if (!(pc > 0) || !(op > 0)) continue
+    const g = (op / pc - 1) * 100
+    const d = (bars[i].close / op - 1) * 100
+    if (!Number.isFinite(g) || !Number.isFinite(d)) continue
+    gaps.push(g)
+    days.push(d)
+    absGapSum += Math.abs(g)
+    absDaySum += Math.abs(d)
+    if (g > 0) gapUp += 1
+    else if (g < 0) gapDown += 1
+    lastGap = g
+    lastDay = d
+  }
+  const med = (arr: number[]): number | null => {
+    if (arr.length === 0) return null
+    const s = [...arr].sort((a, b) => a - b)
+    return s[Math.floor(s.length / 2)]
+  }
+  return {
+    n: gaps.length,
+    medGap: med(gaps),
+    medDay: med(days),
+    gapShare: absGapSum + absDaySum > 0 ? absGapSum / (absGapSum + absDaySum) : null,
+    gapUp,
+    gapDown,
+    lastGap,
+    lastDay,
+    windowBars: Math.min(window, n),
+  }
+}
+
+/** X2 (tv-research 2026-12-15): бета против индекса по дневным доходностям
+ *  ОБЩИХ торговых дней — cov(r_s, r_m) ÷ var(r_m), плюс синхронность corrIdx.
+ *  Общие дни < minCommon → null (принцип полного окна, как у corrOfReturns:
+ *  бета по 5 дням — не метрика). var рынка ~ 0 (плоский индекс) → null. */
+export function betaOfReturns(
+  sym: Map<number, number>,
+  mkt: Map<number, number>,
+  minCommon = 50,
+): { beta: number; corrIdx: number; n: number } | null {
+  let sx = 0
+  let sy = 0
+  let n = 0
+  for (const [t, x] of sym) {
+    const y = mkt.get(t)
+    if (y === undefined) continue
+    sx += x
+    sy += y
+    n += 1
+  }
+  if (n < minCommon) return null
+  const mx = sx / n
+  const my = sy / n
+  let sxy = 0
+  let sxx = 0
+  let syy = 0
+  for (const [t, x] of sym) {
+    const y = mkt.get(t)
+    if (y === undefined) continue
+    const dx = x - mx
+    const dy = y - my
+    sxy += dx * dy
+    sxx += dx * dx
+    syy += dy * dy
+  }
+  if (sxx <= 1e-15 || syy <= 1e-15) return null
+  // бета БУМАГИ против рынка = cov(r_sym, r_mkt) ÷ var(r_mkt) — знаменатель
+  // дисперсия РЫНКА (обратная регрессия давала бы cov/var(sym) = 1/β)
+  const beta = sxy / syy
+  const corr = sxy / Math.sqrt(sxx * syy)
+  if (!Number.isFinite(beta) || !Number.isFinite(corr)) return null
+  return { beta, corrIdx: Math.max(-1, Math.min(1, corr)), n }
+}
+
+// ---------------------------------------------------------------------------
+// Партия Y (tv-research 2026-12-16): Ulcer Index, парный спред, ликвидность
+// хода. Все три — чистые функции подтверждённых баров, без взгляда в будущее.
+// ---------------------------------------------------------------------------
+
+/** Y2: Ulcer Index (Martin 1987; Investopedia/StockCharts) — downside risk
+ *  через ГЛУБИНУ и ДЛИТЕЛЬНОСТЬ просадок: DD%_t = close_t ÷ max(close окна
+ *  до t включительно) − 1; UI = sqrt(mean(DD²)). В отличие от ATR (размах
+ *  одного бара) и от VixFix (панический сброс от 22-барного максимума) UI
+ *  суммирует ВСЕ дни под максимумом — «сколько боли» несёт серия. Окно
+ *  63 бара ≈ квартал; ход окна — числитель Martin ratio. UI ≈ 0 (цена всё
+ *  окно делала новые максимумы) → martin null: деление на ~0 нечестно. */
+export function ulcerState(bars: Bar[], window = 63): UlcerOut {
+  const n = bars.length
+  if (n < 2) return { ui: 0, maxDD: 0, totalReturn: 0, martin: null, windowBars: n }
+  const from = Math.max(0, n - window)
+  const slice = bars.slice(from)
+  const m = slice.length
+  if (m < 2) return { ui: 0, maxDD: 0, totalReturn: 0, martin: null, windowBars: m }
+  let peak = slice[0].close
+  let sumSq = 0
+  let maxDD = 0
+  let closed = 0
+  for (const b of slice) {
+    if (b.close > peak) peak = b.close
+    if (!(peak > 0) || !(b.close > 0)) continue // битый бар — пропускаем, не выдумываем просадку
+    const dd = (b.close / peak - 1) * 100
+    sumSq += dd * dd
+    if (dd < maxDD) maxDD = dd
+    closed += 1
+  }
+  const ui = closed > 0 ? Math.sqrt(sumSq / closed) : 0
+  const first = slice[0].close
+  const last = slice[m - 1].close
+  const totalReturn = first > 0 ? (last / first - 1) * 100 : 0
+  return {
+    ui,
+    maxDD,
+    totalReturn,
+    martin: ui > 1e-9 ? totalReturn / ui : null,
+    windowBars: m,
+  }
+}
+
+/** Y1: парный спред с партнёром по дневным барам ОБЩИХ торговых дней.
+ *  Партнёр выбирается вызывающим кодом (analysis route — по максимуму
+ *  корреляции, corrGate — порог связности, ниже которого null). Математика:
+ *  доходности r по общим дням → β = cov(r_sym, r_part) ÷ var(r_part) (та же
+ *  формула, что у беты против индекса X2); спред s_t = ln(sym_t) − β·ln(partner_t)
+ *  по общим дням; z = (s_last − mean(s, window)) ÷ sd(s, window); расхождение
+ *  от нормы gapPct ≈ (s_last − mean) × 100 (лог-приближение % цены sym);
+ *  half-life — Ornstein-Uhlenbeck по ВСЕЙ спред-серии: Δs_t = a + θ·s_{t−1},
+ *  θ = cov(s_{t−1}, Δs) ÷ var(s_{t−1}); возврат к среднему = θ < 0 (s высоко →
+ *  следующий ход в среднем вниз), hl = ln(2) ÷ |θ| баров; θ ≥ 0 → null (θ≈0 —
+ *  случайный блуждатель, θ>0 — взрывной расходящийся спред — «возврата нет»,
+ *  честный прочерк). */
+export function pairSpreadState(
+  symBars: Bar[],
+  partnerBars: Bar[],
+  partnerTicker: string,
+  opts?: { window?: number; minCommon?: number; corrGate?: number; partnerSymbolId?: string },
+): PairSpreadOut | null {
+  const window = opts?.window ?? 60
+  const minCommon = opts?.minCommon ?? 50
+  const corrGate = opts?.corrGate ?? 0.5
+  // общие торговые дни по времени бара (ключ — время, как в corrOfReturns)
+  const symByT = new Map<number, Bar>()
+  for (const b of symBars) symByT.set(b.time, b)
+  const pairs: { sym: Bar; part: Bar }[] = []
+  for (const b of partnerBars) {
+    const s = symByT.get(b.time)
+    if (s) pairs.push({ sym: s, part: b })
+  }
+  if (pairs.length < minCommon + 1) return null
+  // доходности на общих днях (нужен предыдущий общий день)
+  const rs: number[] = []
+  const rp: number[] = []
+  for (let i = 1; i < pairs.length; i++) {
+    const a = pairs[i - 1]
+    const c = pairs[i]
+    if (!(a.sym.close > 0) || !(a.part.close > 0) || !(c.sym.close > 0) || !(c.part.close > 0)) continue
+    rs.push(c.sym.close / a.sym.close - 1)
+    rp.push(c.part.close / a.part.close - 1)
+  }
+  if (rs.length < minCommon) return null
+  // β и corr на доходностях
+  const n = rs.length
+  const mx = rs.reduce((s, v) => s + v, 0) / n
+  const my = rp.reduce((s, v) => s + v, 0) / n
+  let sxy = 0
+  let sxx = 0
+  let syy = 0
+  for (let i = 0; i < n; i++) {
+    const dx = rs[i] - mx
+    const dy = rp[i] - my
+    sxy += dx * dy
+    sxx += dx * dx
+    syy += dy * dy
+  }
+  if (syy <= 1e-15 || sxx <= 1e-15) return null
+  const beta = sxy / syy
+  const corr = sxy / Math.sqrt(sxx * syy)
+  if (!Number.isFinite(beta) || !Number.isFinite(corr)) return null
+  if (corr < corrGate) return null // пары без устойчивой связи — честный прочерк
+  // спред-серия по общим дням (ln(sym) − β·ln(partner)); нулевые/отрицательные
+  // цены — брак данных, день пропускается (спред не выдумывается)
+  const spread: number[] = []
+  for (const p of pairs) {
+    if (!(p.sym.close > 0) || !(p.part.close > 0)) continue
+    spread.push(Math.log(p.sym.close) - beta * Math.log(p.part.close))
+  }
+  if (spread.length < minCommon + 1) return null
+  // z-score последнего спреда против окна
+  const zFrom = Math.max(0, spread.length - window)
+  const zSlice = spread.slice(zFrom)
+  const meanS = zSlice.reduce((s, v) => s + v, 0) / zSlice.length
+  const sdS = Math.sqrt(zSlice.reduce((s, v) => s + (v - meanS) * (v - meanS), 0) / zSlice.length)
+  if (!(sdS > 1e-12)) return null // спред константный (дубли данных) — z нечестен
+  const sLast = spread[spread.length - 1]
+  const z = (sLast - meanS) / sdS
+  // half-life OU: Δs_t на s_{t−1} по всей серии (θ>0 — возврат к среднему есть)
+  let sx = 0
+  let sd = 0
+  let cnt = 0
+  for (let i = 1; i < spread.length; i++) {
+    sx += spread[i - 1]
+    sd += spread[i] - spread[i - 1]
+    cnt += 1
+  }
+  let halfLifeBars: number | null = null
+  if (cnt >= minCommon) {
+    const mx2 = sx / cnt
+    const md2 = sd / cnt
+    let cxx = 0
+    let cxd = 0
+    for (let i = 1; i < spread.length; i++) {
+      const dx = spread[i - 1] - mx2
+      const dy = spread[i] - spread[i - 1] - md2
+      cxx += dx * dx
+      cxd += dx * dy
+    }
+    if (cxx > 1e-15) {
+      const theta = cxd / cxx
+      // возврат к среднему = ОТРИЦАТЕЛЬНЫЙ коэффициент в регрессии Δs на
+      // s_{t−1}: s высоко → следующий ход в среднем вниз. θ > 0 — спред
+      // взрывной (расходится), half-life не существует — честный null.
+      if (theta < -1e-6) halfLifeBars = Math.log(2) / -theta
+    }
+  }
+  return {
+    partnerSymbolId: opts?.partnerSymbolId ?? '',
+    partnerTicker,
+    corr: Math.max(-1, Math.min(1, corr)),
+    beta,
+    z,
+    meanS,
+    sdS,
+    gapPct: (sLast - meanS) * 100,
+    halfLifeBars,
+    nBars: spread.length,
+    windowBars: zSlice.length,
+    corrGate,
+  }
+}
+
+/** Y3: ликвидность хода (по духу Amihud 2002 ILLIQ = |r|/₽-оборот, но с
+ *  честной медианой вместо среднего — дни с почти нулевым ходом не взрывают
+ *  знаменатель). rubPerPct = медиана по последним `days` дневным барам
+ *  (volume × close) ÷ |ход %|; дни с |ходом| < minAbsMovePct исключаются —
+ *  делить шум на шум нельзя. Результат: «₽ оборота на 1% дневного хода» —
+ *  чем больше, тем мельче ходит день при том же объёме (или тем толще деньги
+ *  на единицу движения — показатель цены проскальзывания). */
+export function liquidityPerPctMove(
+  bars: Bar[],
+  days = 20,
+  minAbsMovePct = 0.2,
+): { rubPerPct: number; n: number } | null {
+  const n = bars.length
+  const vals: number[] = []
+  for (let i = Math.max(1, n - days); i < n; i++) {
+    const pc = bars[i - 1].close
+    const b = bars[i]
+    if (!(pc > 0) || !(b.close > 0) || !(b.volume > 0)) continue
+    const movePct = Math.abs(b.close / pc - 1) * 100
+    if (movePct < minAbsMovePct) continue // тихий день: знаменатель — шум, пропускаем честно
+    const rub = b.volume * b.close // оценка оборота ₽ (J1-конвенция)
+    vals.push(rub / movePct)
+  }
+  if (vals.length < 5) return null // меньше 5 «говорящих» дней — прочерк честнее медианы на шумах
+  const s = [...vals].sort((a, b) => a - b)
+  return { rubPerPct: s[Math.floor(s.length / 2)], n: vals.length }
+}
+
 /** O1: Zweig Breadth Thrust (Инвестопедия/marketinout): сигнал — когда
  *  10-дневная EMA дневной breadth (доля бумаг выше своей SMA50) поднимается
  *  с уровня ниже 40% до ≥ 61.5% за ≤ 10 торговых дней. Исторически такой
@@ -1836,9 +2215,24 @@ export async function buildFlowContext(opts: {
   // партия N3: отсечки дивидендов для статистики гэпов (пусто — divGaps=null)
   dividendCutoffs?: DivCutoff[]
   dividendSource?: string
+  // партия X1: даты отчётов эмитента ('YYYY-MM-DD', календарь T-Bank) для
+  // пост-отчётного дрейфа; пусто/источник 'none' — pead=null (честный прочерк)
+  earningsDates?: string[]
+  earningsSource?: string
+  // партия Y1: дневные бары партнёра для парного спреда (отбор вызывающим
+  // кодом по максимуму корреляции — selectSpreadPartner в data.ts; пусто —
+  // pairSpread=null, честный прочерк)
+  partnerDailyBars?: Bar[]
+  partnerSymbolId?: string
+  partnerTicker?: string
 }): Promise<FlowContext> {
   const { symbolId, bars, params, priceStep, megaAnchorTime, fetchCandles } = opts
   const n = bars.length
+  // Защита (аудит 2026-12-15): на пустой серии падали глубже — на
+  // weekKey(bars[n-1].time). Вызывающий (/api/analysis) гарантирует ≥30
+  // подтверждённых баров, но экспортированная функция должна падать честно
+  // и сразу, а не undefined-крашем.
+  if (n === 0) throw new Error('flow: пустая серия баров')
 
   const structure = swingStructure(bars)
   const liq = eqhEql(bars)
@@ -1910,6 +2304,21 @@ export async function buildFlowContext(opts: {
   // партия P1: самопроверка целостности серии (дубли/порядок/битые OHLC/
   // нулевой объём/длинные разрывы календаря) — честный отчёт о данных
   const integrity = integrityState(bars)
+  // партия X1: пост-отчётный дрейф (PEAD) — без календаря честно null
+  const pead = peadState(bars, opts.earningsDates ?? [], opts.earningsSource ?? 'none')
+  // партия X3: разложение доходности «ночь против дня» (гэп vs интрадей)
+  const oni = oniState(bars)
+  // партия Y2: Ulcer Index — downside risk через глубину и длительность
+  // просадок окна 63 (Martin 1987); короткая серия честно сужает окно
+  const ulcer = ulcerState(bars)
+  // партия Y1: парный спред с партнёром (β, z-score, half-life OU); без
+  // партнёра — null (честный прочерк, карточка не рисуется)
+  const pairSpread =
+    opts.partnerDailyBars && opts.partnerDailyBars.length >= 2 && opts.partnerTicker && opts.partnerSymbolId
+      ? pairSpreadState(bars, opts.partnerDailyBars, opts.partnerTicker, {
+          partnerSymbolId: opts.partnerSymbolId,
+        })
+      : null
   // партия N1: конфлюенс независимых источников уровней (O2: + fib-ретрейсменты)
   const periodsN = periodLevels(bars)
   const confluence = confluenceZones(bars, opts.engineLevels ?? [], {
@@ -1943,6 +2352,10 @@ export async function buildFlowContext(opts: {
     divGaps,
     fib,
     integrity,
+    pead,
+    oni,
+    pairSpread,
+    ulcer,
   }
 }
 
