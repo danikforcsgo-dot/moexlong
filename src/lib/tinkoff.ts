@@ -855,8 +855,7 @@ export async function fetchTinkoffQuotes(tickers: string[]): Promise<Map<string,
 // transcoding; body { assets: string[] } — до 100 идентификаторов АКТИВОВ
 // (assetUid). Живая проба 2026-12-13: figi в assets даёт ПУСТОЙ массив
 // (fundamentals: []) — метод принимает только assetUid, который резолвится
-// отдельным GetInstrumentBy(idType=FIGI) из поля instrument.assetUid и кеши
-// тся
+// отдельным GetInstrumentBy(idType=FIGI) из поля instrument.assetUid и кешится
 // на жизнь процесса рядом с figi. Ответ — 40+ полей StatisticResponse; выносим
 // трейдерский минимум + запас для UI. Фундаментал меняется медленно → кеш 12ч
 // на тикер + отрицательный TTL для пустых ответов (не все бумаги заполнены).
