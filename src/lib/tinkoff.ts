@@ -166,6 +166,10 @@ function postHttpsFallback(
           size += c.length
           if (size <= MAX_RESPONSE_BYTES) chunks.push(c)
         })
+        // обрыв сокета после заголовков эмитит 'error' на IncomingMessage —
+        // без слушателя это неперехваченное исключение (аудит 2026-12-15,
+        // зеркально lib/http.ts «аудит 2-b»)
+        res.on('error', reject)
         res.on('end', () => resolve({ status, text: Buffer.concat(chunks).toString('utf8') }))
       },
     )
@@ -271,7 +275,10 @@ async function postTinkoff<T>(method: string, body: unknown, timeoutMs = 9000): 
       }
     }
     if (!transient || attempt === 1) break
-    await new Promise((r) => setTimeout(r, 1200))
+    // партия W1: пауза экспоненциальная (1200·3^attempt — сегодня доходит
+    // только 1200, форма ×3 на случай роста числа попыток) — унифицировано
+    // с политикой Финама (сеть/5xx: 400·3^n)
+    await new Promise((r) => setTimeout(r, 1200 * Math.pow(3, attempt)))
   }
   if (status === 401 || status === 403) {
     authDead = true
@@ -848,7 +855,8 @@ export async function fetchTinkoffQuotes(tickers: string[]): Promise<Map<string,
 // transcoding; body { assets: string[] } — до 100 идентификаторов АКТИВОВ
 // (assetUid). Живая проба 2026-12-13: figi в assets даёт ПУСТОЙ массив
 // (fundamentals: []) — метод принимает только assetUid, который резолвится
-// отдельным GetInstrumentBy(idType=FIGI) из поля instrument.assetUid и кешится
+// отдельным GetInstrumentBy(idType=FIGI) из поля instrument.assetUid и кеши
+// тся
 // на жизнь процесса рядом с figi. Ответ — 40+ полей StatisticResponse; выносим
 // трейдерский минимум + запас для UI. Фундаментал меняется медленно → кеш 12ч
 // на тикер + отрицательный TTL для пустых ответов (не все бумаги заполнены).
