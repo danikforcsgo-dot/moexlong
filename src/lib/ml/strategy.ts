@@ -506,6 +506,12 @@ export interface StrategyOut {
    *  содержательному признаку, сортировка по убыванию вклада; null — scored
    *  < PFI_MIN_SCORED (диагностика на крошечной выборке вводит в заблуждение). */
   pfi: PfiRow[] | null
+  /** Партия W3: PSI-дрейф признаков — распределение признака у СВЕЖИХ сигналов
+   *  (последние PSI_RECENT_ROWS строк) против обучающей библиотеки
+   *  (разрешённые строки до окна). Пороги: <0.1 стабильно, 0.1–0.25 смещение,
+   *  >0.25 сильный сдвиг (классическая шкала Siddiqui/Qlik); значения ~ из-за
+   *  0.5-псевдосчёта в нулевых бинах. null — окон мало (честный отказ). */
+  psi: PsiRow[] | null
   updatedAtMs: number
 }
 
@@ -543,6 +549,7 @@ export function ensureStrategyModel(): Promise<StrategyRun> {
         weekday: [],
         equity: null,
         pfi: null,
+        psi: null,
         updatedAtMs: Date.now(),
       },
       perSymbolProb: new Map<string, number | null>(),
@@ -670,6 +677,89 @@ export function computePfi(trimmed: number[], xsArr: (number[] | null)[], rows: 
     }
   }
   out.sort((a, b) => b.dBrier - a.dBrier)
+  return out
+}
+
+/** Партия W3: PSI-дрейф признаков (Population Stability Index — мониторинг
+ *  дрейфа распределений, стандартная практика продакшн-ML). ДИАГНОСТИКА, не
+ *  изменение модели: распределение каждого признака у СВЕЖИХ сигналов
+ *  (последние PSI_RECENT_ROWS строк trimmed) сравнивается с обучающей
+ *  библиотекой (разрешённые строки до свежего окна). Бины — децили базового
+ *  окна (обучающей библиотеки); PSI = Σ (p_base − p_recent)·ln(p_base/p_recent)
+ *  с 0.5-псевдосчётом в пустых бинах (Laplace-сглаживание, чтобы ln не взрывался:
+ *  значения честно помечены «~» в UI). Шкала: <0.1 стабильно, 0.1–0.25 смещение,
+ *  >0.25 сильный сдвиг. Постоянный признак (декили выродились) пропускается —
+ *  PSI на нём бессмыслен. Экспортирована для scripts/test-party-w.ts. */
+export interface PsiRow {
+  name: string
+  psi: number // 0 — распределения совпадают, >0.25 — сильный сдвиг
+  baseN: number // строк в базовом (обучающем) окне
+  recentN: number // строк в свежем окне
+}
+
+const PSI_RECENT_ROWS = 30 // сколько последних сигналов считаем «свежим окном»
+const PSI_MIN_BASE = 80 // ниже — PSI не считается (мало данных для бинов)
+const PSI_MIN_RECENT = 15
+const PSI_MAX_BINS = 10 // децили базового окна
+const PSI_PSEUDO = 0.5 // псевдосчёт в пустых бинах (Laplace)
+
+/** PSI по одному признаку: квантильные бины по базе, доли окон, сумма (p−q)ln(p/q). */
+export function psiForColumn(
+  baseVals: number[],
+  recentVals: number[],
+): number | null {
+  if (baseVals.length < PSI_MIN_BASE || recentVals.length < PSI_MIN_RECENT) return null
+  const baseSorted = [...baseVals].filter(Number.isFinite).sort((a, b) => a - b)
+  if (baseSorted.length < PSI_MIN_BASE) return null
+  // децильные границы базового окна; вырожденность (константа) → отказ
+  const edges: number[] = []
+  for (let k = 1; k < PSI_MAX_BINS; k++) {
+    const v = baseSorted[Math.floor((baseSorted.length * k) / PSI_MAX_BINS)]
+    if (edges.length === 0 || v > edges[edges.length - 1]) edges.push(v)
+  }
+  if (edges.length < 2) return null // константный признак — PSI бессмыслен
+  const nBins = edges.length + 1
+  const binOf = (v: number): number => {
+    let b = 0
+    while (b < edges.length && v > edges[b]) b++
+    return b
+  }
+  const baseCnt = new Array<number>(nBins).fill(0)
+  const recentCnt = new Array<number>(nBins).fill(0)
+  for (const v of baseVals) if (Number.isFinite(v)) baseCnt[binOf(v)]++
+  for (const v of recentVals) if (Number.isFinite(v)) recentCnt[binOf(v)]++
+  // 0.5-псевдосчёт: доля никогда не 0/1, ln ограничен; помечаем «~» в UI
+  const pBase = baseCnt.map((c) => (c + PSI_PSEUDO) / (baseCnt.reduce((a, b) => a + b, 0) + PSI_PSEUDO * nBins))
+  const pRec = recentCnt.map((c) => (c + PSI_PSEUDO) / (recentCnt.reduce((a, b) => a + b, 0) + PSI_PSEUDO * nBins))
+  let psi = 0
+  for (let b = 0; b < nBins; b++) psi += (pBase[b] - pRec[b]) * Math.log(pBase[b] / pRec[b])
+  return psi
+}
+
+/** PSI по всем содержательным признакам (j ≥ 1 — колонка 0 это intercept).
+ *  База — разрешённые (y ≠ null) строки ДО свежего окна; свежее окно —
+ *  последние PSI_RECENT_ROWS строк trimmed по времени сигнала (там и
+ *  неразрешённые: модель именно на них сейчас прогнозирует). */
+export function computePsi(trimmed: number[], xsArr: (number[] | null)[], rows: StratRow[]): PsiRow[] | null {
+  if (trimmed.length < PSI_RECENT_ROWS + PSI_MIN_BASE) return null
+  const recent = trimmed.slice(-PSI_RECENT_ROWS)
+  const base = trimmed.slice(0, trimmed.length - PSI_RECENT_ROWS).filter((i) => rows[i].y !== null)
+  if (base.length < PSI_MIN_BASE) return null
+  const out: PsiRow[] = []
+  for (let j = 1; j < K; j++) {
+    // гард на null-строки базы (аудит 2026-12-15): computePsi экспортирована
+    // и для скриптов — несимметричный фильтр ронял весь расчёт на одной null
+    const baseVals = base
+      .filter((i) => xsArr[i] !== null)
+      .map((i) => (xsArr[i] as number[])[j])
+      .filter(Number.isFinite)
+    const recentVals = recent.map((i) => xsArr[i]).filter((x): x is number[] => x !== null).map((x) => x[j]).filter(Number.isFinite)
+    const psi = psiForColumn(baseVals, recentVals)
+    if (psi !== null) {
+      out.push({ name: STRATEGY_FEATURE_NAMES[j - 1] ?? `Признак ${j}`, psi, baseN: baseVals.length, recentN: recentVals.length })
+    }
+  }
+  out.sort((a, b) => b.psi - a.psi)
   return out
 }
 
@@ -1124,6 +1214,11 @@ async function doStrategyRun(): Promise<StrategyRun> {
   // из основного прохода (гейт «мало данных» честен и здесь).
   const pfi = s.valid ? computePfi(trimmed, xs, rows, nowSec) : null
 
+  // --- партия W3: PSI-дрейф признаков (диагностика, модель не меняется) ---
+  // те же trimmed-строки, что у PFI: база = обучающая библиотека (разрешённые
+  // строки до свежего окна), свежее окно = последние 30 сигналов вселенной.
+  const psi = s.valid ? computePsi(trimmed, xs, rows) : null
+
   return {
     out: {
       valid: s.valid,
@@ -1142,6 +1237,7 @@ async function doStrategyRun(): Promise<StrategyRun> {
       weekday,
       equity,
       pfi,
+      psi,
       updatedAtMs: Date.now(),
     },
     perSymbolProb,
@@ -1149,5 +1245,3 @@ async function doStrategyRun(): Promise<StrategyRun> {
     perSymbolAgree,
   }
 }
-
-
