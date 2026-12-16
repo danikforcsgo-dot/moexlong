@@ -110,7 +110,7 @@ interface Props {
 export function SignalsTab({ rows, loading, lastSeenAt, soundOn, notifyOn, onToggleSound, onToggleNotify, onPickSymbol, onRefresh }: Props) {
   const freshCount = rows.filter((r) => r.createdAt > lastSeenAt).length
   // сделки, закрывшиеся по барьеру плана (стоп/тейк), уходят из активной
-  // ленте — по умолчанию скрыты, кнопкой можно показать историю
+  // ленты — по умолчанию скрыты, кнопкой можно показать историю
   const [hideClosed, setHideClosed] = useState(true)
   const { openRows, closedRows } = useMemo(() => {
     const open: SignalRow[] = []
