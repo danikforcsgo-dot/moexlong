@@ -88,6 +88,7 @@ interface FinamSharedState {
   bookBreaker: FinamBreaker
   tradesBreaker: FinamBreaker
   corpBreaker: FinamBreaker
+  reportBreaker: FinamBreaker
   newsBreaker: FinamBreaker
   usageBreaker: FinamBreaker
   quotesCache: { at: number; map: Map<string, MoexQuote> } | null
@@ -108,6 +109,7 @@ const S: FinamSharedState = (gFinam.__finamSharedState ??= {
   bookBreaker: makeBreaker(BREAKER_THRESHOLD, BREAKER_COOLDOWN_MS),
   tradesBreaker: makeBreaker(BREAKER_THRESHOLD, BREAKER_COOLDOWN_MS),
   corpBreaker: makeBreaker(BREAKER_THRESHOLD, BREAKER_COOLDOWN_MS),
+  reportBreaker: makeBreaker(BREAKER_THRESHOLD, BREAKER_COOLDOWN_MS),
   newsBreaker: makeBreaker(BREAKER_THRESHOLD, BREAKER_COOLDOWN_MS),
   usageBreaker: makeBreaker(BREAKER_THRESHOLD, 120_000),
   quotesCache: null,
@@ -539,18 +541,26 @@ export async function fetchFinamCandles(ticker: string, interval: string): Promi
   const raw: Bar[] = []
 
   // window: from the data-history start (or the target-bar horizon, whichever
-  // is LATER — no point requesting years the feed does not have) to now
+  // is LATER — no point requesting years the feed does not have) to now.
+  // CAL_FACTOR — календарный запас на торговые часы/выходные: 2000 баров 10m
+  // при 12.5 календарных днях (старый 0.9) физически не набирались; 1h с 1.75
+  // давал ~900–1200 баров вместо 2000. 10m → ~60 дней, 1h → ~290 дней.
   const nowMs = Date.now()
-  const targetSpanMs =
-    TARGET_BARS[iv] * (iv === '1D' ? 1.4 : iv === '1h' ? 1.75 : 0.9) * (iv === '10m' ? 600_000 : iv === '1h' ? 3_600_000 : 86_400_000)
+  const CAL_FACTOR: Record<MoexInterval, number> = { '1D': 1.4, '1h': 3.5, '10m': 4.5 }
+  const barMs = iv === '10m' ? 600_000 : iv === '1h' ? 3_600_000 : 86_400_000
+  const targetSpanMs = TARGET_BARS[iv] * CAL_FACTOR[iv] * barMs
   const fromMs = Math.max(Date.parse(FINAM_HISTORY_START), nowMs - targetSpanMs)
   const deadline = Date.now() + CANDLE_DEADLINE_MS
+  const chunkMs = CHUNK_DAYS[iv] * 86_400_000
 
   try {
-    for (let chunkStart = fromMs; chunkStart < nowMs; chunkStart += CHUNK_DAYS[iv] * 86_400_000) {
-      if (raw.length > 0 && Date.now() > deadline) break // recent-first is still valid real data
+    // Новые чанки ПЕРВЫМИ (от nowMs назад): прежний цикл шёл от fromMs к nowMs,
+    // и при срабатывании deadline возвращался устаревший хвост без свежих баров
+    for (let chunkEnd = nowMs; chunkEnd > fromMs; chunkEnd -= chunkMs) {
+      if (raw.length > 0 && Date.now() > deadline) break
+      const chunkStart = Math.max(fromMs, chunkEnd - chunkMs)
       const from = new Date(chunkStart).toISOString().slice(0, 19) + 'Z'
-      const to = new Date(Math.min(chunkStart + CHUNK_DAYS[iv] * 86_400_000 - 1, nowMs)).toISOString().slice(0, 19) + 'Z'
+      const to = new Date(Math.min(chunkEnd - 1, nowMs)).toISOString().slice(0, 19) + 'Z'
       const res = await finamGet(`/instruments/${symbol}/bars?timeframe=${tf}&interval.start_time=${from}&interval.end_time=${to}`, 8000)
       const body = parseFinamError(res.text) as (FinamErrorBody & { bars?: FinamBar[] }) | null
       if (res.status !== 200) {
@@ -751,33 +761,57 @@ function finamGetJson<T>(path: string, breaker: { open: () => boolean; fail: () 
 
 // generic per-path TTL cache with single-flight + bounded size
 const pathCache = new Map<string, { at: number; value: unknown; error?: Error }>()
+const pathInflight = new Map<string, Promise<unknown>>()
 const PATH_CACHE_MAX = 256
+const NEG_CACHE_MS = 30_000 // короткий кулдаун для «окончательных» ошибок (нет инструмента)
 
-async function withPathCache<T>(key: string, ttlMs: number, loader: () => Promise<T>): Promise<T> {
-  const hit = pathCache.get(key)
-  if (hit && Date.now() - hit.at < ttlMs) {
-    if (hit.error) throw hit.error
-    return hit.value as T
-  }
-  // negative cooldown: a failed load is retried at most once per TTL (a
-  // symbol missing on Finam must not hammer the quota from every poll)
-  if (hit && hit.error && Date.now() - hit.at < ttlMs) throw hit.error
-  if (hit === undefined && pathCache.size >= PATH_CACHE_MAX) {
+/** Транзиентные ошибки (circuit breaker, сеть, 5xx, 429) НЕ кэшируем на TTL:
+ *  иначе 30-секундная пауза брейкера превращалась в 6-часовой «нет данных». */
+function isTransientCacheError(e: Error): boolean {
+  return /circuit breaker|timeout|network|fetch failed|socket|abort|HTTP 5\d\d|HTTP 429|too many/i.test(e.message)
+}
+
+function putPathCache(key: string, entry: { at: number; value: unknown; error?: Error }): void {
+  if (!pathCache.has(key) && pathCache.size >= PATH_CACHE_MAX) {
     // opportunistic prune of the stalest entries (user-driven secids)
     let oldestKey = ''
     let oldestAt = Infinity
     for (const [k, v] of pathCache) if (v.at < oldestAt) { oldestAt = v.at; oldestKey = k }
     if (oldestKey) pathCache.delete(oldestKey)
   }
-  try {
-    const value = await loader()
-    pathCache.set(key, { at: Date.now(), value })
-    return value
-  } catch (e) {
-    const err = e instanceof Error ? e : new Error(String(e))
-    pathCache.set(key, { at: Date.now(), value: null as unknown, error: err })
-    throw err
+  pathCache.set(key, entry)
+}
+
+async function withPathCache<T>(key: string, ttlMs: number, loader: () => Promise<T>): Promise<T> {
+  const now = Date.now()
+  const hit = pathCache.get(key)
+  const ttl = hit?.error ? Math.min(ttlMs, NEG_CACHE_MS) : ttlMs
+  if (hit && now - hit.at < ttl) {
+    if (hit.error) throw hit.error
+    return hit.value as T
   }
+  const running = pathInflight.get(key)
+  if (running) return running as Promise<T>
+  const p = (async () => {
+    try {
+      const value = await loader()
+      putPathCache(key, { at: Date.now(), value })
+      return value
+    } catch (e) {
+      const err = e instanceof Error ? e : new Error(String(e))
+      if (isTransientCacheError(err)) {
+        // не кэшируем вовсе (и убираем возможный старый негативный вход)
+        pathCache.delete(key)
+      } else {
+        putPathCache(key, { at: Date.now(), value: null as unknown, error: err })
+      }
+      throw err
+    } finally {
+      pathInflight.delete(key)
+    }
+  })()
+  pathInflight.set(key, p)
+  return p as Promise<T>
 }
 
 /* ─────────────────────── стакан L2 (orderbook) ─────────────────────── */
@@ -1204,23 +1238,26 @@ export async function fetchFinamReportInfo(reportId: string): Promise<FinamRepor
 export async function fetchFinamReportStart(accountId: string, dateBegin: string, dateEnd: string): Promise<string> {
   const toProto = (d: string): string =>
     /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d}T00:00:00Z` : d
-  if (S.corpBreaker.open()) throw new Error('Finam: circuit breaker open (family paused)')
+  // Отдельный брейкер: раньше сбой запуска отчёта открывал corpBreaker и на
+  // 30с глушил дивиденды/сплиты/корпоративные события (общий finamGetJson)
+  if (S.reportBreaker.open()) throw new Error('Finam: report circuit breaker open')
   try {
-    const jwt = await ensureSession()
-    const res = await fetchTextPost(
-      `${API}/report`,
-      JSON.stringify({ account_id: accountId, date_range: { date_begin: toProto(dateBegin), date_end: toProto(dateEnd) } }),
-      { Authorization: `Bearer ${jwt}` },
-      8000,
-    )
+    const payload = JSON.stringify({ account_id: accountId, date_range: { date_begin: toProto(dateBegin), date_end: toProto(dateEnd) } })
+    let jwt = await ensureSession()
+    let res = await fetchTextPost(`${API}/report`, payload, { Authorization: `Bearer ${jwt}` }, 8000)
+    if (res.status === 401 || res.status === 403) {
+      // ротация токена на сервере: один прозрачный re-auth, как в finamGetOnce
+      jwt = await ensureSession(true)
+      res = await fetchTextPost(`${API}/report`, payload, { Authorization: `Bearer ${jwt}` }, 8000)
+    }
     const body = parseFinamError(res.text) as (FinamErrorBody & { report_id?: string }) | null
     if (res.status !== 200 || !body?.report_id) {
       throw new Error(`Finam report start: HTTP ${res.status} ${body?.message ?? 'no report_id'}`)
     }
-    S.corpBreaker.ok()
+    S.reportBreaker.ok()
     return body.report_id
   } catch (e) {
-    S.corpBreaker.fail()
+    S.reportBreaker.fail()
     throw e
   }
 }

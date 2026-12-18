@@ -5,7 +5,7 @@ import { sanitizeParams, hashParams } from '@/lib/params'
 import { findSymbol, defaultIntervalFor } from '@/lib/universes'
 import { isMoexInterval } from '@/lib/market'
 import { loadSettings } from '@/lib/server/settings'
-import { mutatingGuardWithLimit } from '@/lib/server/api-guard'
+import { mutatingGuardWithLimit, readJsonBody } from '@/lib/server/api-guard'
 import { db } from '@/lib/db'
 import { buildFlowContext, flowEvents } from '@/lib/flow-structure'
 import { getDividends } from '@/lib/dividends'
@@ -89,14 +89,18 @@ export async function POST(req: NextRequest) {
   if (guarded) return guarded
   const t0 = Date.now()
   try {
-    const body = (await req.json().catch(() => ({}))) as {
+    const parsedBody = await readJsonBody(req)
+    if (!parsedBody.ok) {
+      return NextResponse.json({ error: 'Некорректный JSON: ожидался объект' }, { status: 400 })
+    }
+    const body = parsedBody.body as {
       symbolId?: string
       interval?: string
       limit?: number
       params?: unknown
       refresh?: boolean
     }
-    const symbolId = body.symbolId ?? ''
+    const symbolId = typeof body.symbolId === 'string' ? body.symbolId : ''
     const sym = findSymbol(symbolId)
     if (!sym) return NextResponse.json({ error: `Unknown symbol ${symbolId}` }, { status: 400 })
     const interval = body.interval ?? defaultIntervalFor(sym.universe)
@@ -121,7 +125,13 @@ export async function POST(req: NextRequest) {
     const limit = Math.round(Math.max(120, Math.min(2000, limitRaw))) // 2000 = Pine replay depth
 
     const stored = await loadSettings()
-    const params = body.params ? sanitizeParams(body.params) : stored.engine
+    // пустой объект params — это «не задано», а не «сбросить всё в дефолты»
+    const hasParams =
+      body.params != null &&
+      typeof body.params === 'object' &&
+      !Array.isArray(body.params) &&
+      Object.keys(body.params as object).length > 0
+    const params = hasParams ? sanitizeParams(body.params) : stored.engine
 
     const set = await getCandles(symbolId, interval, limit)
     if (set.bars.length < 30) {

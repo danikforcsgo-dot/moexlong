@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { mutatingGuardWithLimit } from '@/lib/server/api-guard'
+import { mutatingGuardWithLimit, readJsonBody } from '@/lib/server/api-guard'
 import { findSymbol } from '@/lib/universes'
 import { runMlPipeline } from '@/lib/ml/pipeline'
 import { ensureStrategyModel } from '@/lib/ml/strategy'
@@ -17,8 +17,12 @@ export async function POST(req: NextRequest) {
   const guarded = mutatingGuardWithLimit(req, 'ml', 30)
   if (guarded) return guarded
   try {
-    const body = (await req.json().catch(() => ({}))) as { symbolId?: string }
-    const symbolId = body.symbolId?.trim() ?? ''
+    const parsed = await readJsonBody(req)
+    if (!parsed.ok) {
+      return NextResponse.json({ error: 'Некорректный JSON: ожидался объект' }, { status: 400 })
+    }
+    const body = parsed.body as { symbolId?: unknown }
+    const symbolId = typeof body.symbolId === 'string' ? body.symbolId.trim() : ''
     const sym = findSymbol(symbolId)
     if (!sym) {
       return NextResponse.json({ error: 'Символ не найден' }, { status: 404 })

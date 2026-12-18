@@ -305,8 +305,12 @@ function recordOf(qs: QuestionState[]): RecordOut {
     }),
     { scored: 0, hits: 0, countHits: 0, brainOnly: 0, countOnly: 0 },
   )
-  const disc = acc.brainOnly + acc.countOnly
-  const p = binomialTestDiscordant(acc.brainOnly, disc)
+  // Discordant-пары разных горизонтов перекрываются во времени (один бар даёт
+  // 5 прогнозов), поэтому один общий биномиальный тест по сумме завышал
+  // значимость. Считаем p по каждому горизонту и применяем поправку Бонферрони
+  // на 5 горизонтов: significant требует согласованного перевеса над угадыванием.
+  const pByHorizon = qs.map((q) => binomialTestDiscordant(q.brainOnly, q.brainOnly + q.countOnly))
+  const p = Math.min(1, HORIZONS * Math.min(...pByHorizon))
   return {
     ...acc,
     recent: qs[0].recent.slice(),

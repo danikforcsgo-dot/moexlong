@@ -229,7 +229,7 @@ export function DividendsTab({ symbolId, onPickSymbol }: Props) {
           </div>
         )}
 
-        {!loading && !error && (
+        {loaded && (
           <>
             {/* current symbol block */}
             {current && (

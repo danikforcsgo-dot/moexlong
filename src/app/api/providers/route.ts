@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getQuoteProviderStatuses, probeQuoteProviders, ensureProvidersProbed } from '@/lib/market'
-import { readRateLimit } from '@/lib/server/api-guard'
+import { mutatingGuard, readRateLimit } from '@/lib/server/api-guard'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,6 +20,12 @@ export async function GET(req: NextRequest) {
   const limited = readRateLimit(req)
   if (limited) return limited
   const probe = req.nextUrl.searchParams.get('probe') === '1'
+  if (probe) {
+    // probe расходует квоту провайдеров (побочный эффект) — при заданном
+    // APP_API_TOKEN требуем токен как для мутаций
+    const guard = mutatingGuard(req)
+    if (guard) return guard
+  }
   try {
     // авто-проба idle-провайдеров (раз в минуту, single-flight): карточка
     // перестаёт врать «фоновый опрос проверит» — опрос реально происходит

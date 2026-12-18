@@ -251,7 +251,7 @@ export function swingStructure(bars: Bar[]): { info: StructureInfo; events: Even
   if (n < 30) {
     return { info: { trend: 'flat', lastEvent: null, rangeTop: null, rangeBot: null, rangePosPct: null }, events }
   }
-  const pivots = findPivots(bars, Math.max(2, n - 220), n - 3)
+  const pivots = findPivots(bars, Math.max(2, n - 220), n - 1)
   let lastHigh: Pivot | null = null
   let prevHigh: Pivot | null = null
   let lastLow: Pivot | null = null
@@ -342,7 +342,7 @@ export function eqhEql(bars: Bar[]): { pools: LiqPool[]; events: EventOut[] } {
   const events: EventOut[] = []
   const n = bars.length
   if (n < 30) return { pools: [], events }
-  const pivots = findPivots(bars, Math.max(2, n - 120), n - 3)
+  const pivots = findPivots(bars, Math.max(2, n - 120), n - 1)
   const atrRef = atr14At(bars, n - 1)
   if (!Number.isFinite(atrRef) || atrRef <= 0) return { pools: [], events }
   const tol = 0.25 * atrRef
@@ -459,7 +459,7 @@ export function detectDivergences(bars: Bar[], maxEvents = 6): { events: EventOu
   if (n < 60) return { events, infos }
   const cvd = windowedCvd(bars)
   const rsi = rsi14(bars)
-  const pivots = findPivots(bars, Math.max(2, n - 180), n - 3)
+  const pivots = findPivots(bars, Math.max(2, n - 180), n - 1)
   // аудит 2-b (3 MAJOR): кандидаты обеих сторон собираются БЕЗ общего капа,
   // затем берутся maxEvents НОВЕЙШИХ суммарно и отдаются в хронологическом
   // порядке (старые → новые, как у движка). Прежний обход ломал всё сразу:
@@ -570,24 +570,44 @@ export function nakedPocs(bars: Bar[], params: EngineParams, priceStep: number, 
 // F2: якоря — недельные/месячные уровни + anchored VWAP
 // ---------------------------------------------------------------------------
 
-const weekKey = (tMs: number): string => {
-  const d = new Date(tMs + 3 * 3600 * 1000)
+const mskShifted = (tMs: number): Date => new Date(tMs + 3 * 3600 * 1000)
+function mondayStartMs(tMs: number): number {
+  const d = mskShifted(tMs)
   const day = d.getUTCDay() // 0=Sun..6=Sat
-  const monday = new Date(d)
-  monday.setUTCDate(d.getUTCDate() - ((day + 6) % 7))
-  return `${monday.getUTCFullYear()}-${monday.getUTCMonth() + 1}-${monday.getUTCDate()}`
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((day + 6) % 7))
+}
+function monthStartMs(tMs: number): number {
+  const d = mskShifted(tMs)
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)
+}
+const weekKey = (tMs: number): string => {
+  const d = new Date(mondayStartMs(tMs))
+  return `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`
 }
 const monthKey = (tMs: number): string => {
-  const d = new Date(tMs + 3 * 3600 * 1000)
+  const d = mskShifted(tMs)
   return `${d.getUTCFullYear()}-${d.getUTCMonth()}`
 }
+// Опорное время «текущей» недели/месяца: для живого ряда (последний бар не
+// старше 10 дней) — календарное «сейчас», иначе последний бар (детерминизм
+// исторических серий/тестов). В понедельник до закрытия первого бара недели
+// последний подтверждённый бар — пятница: без опоры на календарь прошедшая
+// неделя считалась «текущей», а недельные пивоты отставали ещё на неделю.
+const LIVE_REF_MAX_AGE_MS = 10 * 86_400_000
+function liveRefTime(bars: Bar[], nowMs = Date.now()): number {
+  const last = bars[bars.length - 1]
+  return nowMs - last.time <= LIVE_REF_MAX_AGE_MS ? nowMs : last.time
+}
 
-export function periodLevels(bars: Bar[]): PeriodLevels {
+export function periodLevels(bars: Bar[], nowMs = Date.now()): PeriodLevels {
   const out: PeriodLevels = { weekOpen: null, prevWeekOpen: null, prevWeekHigh: null, prevWeekLow: null, prevWeekClose: null, monthOpen: null, prevMonthOpen: null, prevMonthHigh: null, prevMonthLow: null }
   const n = bars.length
   if (n === 0) return out
-  const curWeek = weekKey(bars[n - 1].time)
-  const curMonth = monthKey(bars[n - 1].time)
+  const refT = liveRefTime(bars, nowMs)
+  const curWeekStart = mondayStartMs(refT)
+  const curMonthStart = monthStartMs(refT)
+  const curWeek = weekKey(refT)
+  const curMonth = monthKey(refT)
   const weeks = new Map<string, { open: number; high: number; low: number; close: number; t: number }>()
   const months = new Map<string, { open: number; high: number; low: number; t: number }>()
   for (const b of bars) {
@@ -607,24 +627,38 @@ export function periodLevels(bars: Bar[]): PeriodLevels {
   }
   const curW = weeks.get(curWeek)
   if (curW) out.weekOpen = curW.open
-  const wkKeys = [...weeks.keys()].sort((a, b) => weeks.get(a)!.t - weeks.get(b)!.t)
-  const curWIdx = wkKeys.indexOf(curWeek)
-  if (curWIdx > 0) {
-    const pw = weeks.get(wkKeys[curWIdx - 1])!
-    out.prevWeekOpen = pw.open
-    out.prevWeekHigh = pw.high
-    out.prevWeekLow = pw.low
-    out.prevWeekClose = pw.close
+  // предыдущая завершённая неделя = ближайшая неделя со стартом СТРОГО раньше
+  // текущей календарной (работает и в понедельник, когда баров текущей ещё нет)
+  let prevW: { open: number; high: number; low: number; close: number; t: number } | null = null
+  let prevWStart = -Infinity
+  for (const w of weeks.values()) {
+    const ws = mondayStartMs(w.t)
+    if (ws < curWeekStart && ws > prevWStart) {
+      prevW = w
+      prevWStart = ws
+    }
+  }
+  if (prevW) {
+    out.prevWeekOpen = prevW.open
+    out.prevWeekHigh = prevW.high
+    out.prevWeekLow = prevW.low
+    out.prevWeekClose = prevW.close
   }
   const curM = months.get(curMonth)
   if (curM) out.monthOpen = curM.open
-  const mkKeys = [...months.keys()].sort((a, b) => months.get(a)!.t - months.get(b)!.t)
-  const curMIdx = mkKeys.indexOf(curMonth)
-  if (curMIdx > 0) {
-    const pm = months.get(mkKeys[curMIdx - 1])!
-    out.prevMonthOpen = pm.open
-    out.prevMonthHigh = pm.high
-    out.prevMonthLow = pm.low
+  let prevM: { open: number; high: number; low: number; t: number } | null = null
+  let prevMStart = -Infinity
+  for (const m of months.values()) {
+    const ms = monthStartMs(m.t)
+    if (ms < curMonthStart && ms > prevMStart) {
+      prevM = m
+      prevMStart = ms
+    }
+  }
+  if (prevM) {
+    out.prevMonthOpen = prevM.open
+    out.prevMonthHigh = prevM.high
+    out.prevMonthLow = prevM.low
   }
   return out
 }
@@ -1163,6 +1197,29 @@ function wvfAt(closes: number[], i: number, lookback = 22): number | null {
   return ((hh - closes[i]) / hh) * 100
 }
 
+/** Перцентиль WVF[i] в собственном окне rankWindow (midrank по связям).
+ *  Раньше считалось `wj <= w`, поэтому нулевые WVF (цена на 22-барном
+ *  максимуме — монотонный рост/боковик) получали 100-й перцентиль и каждая
+ *  такая бумага ежедневно попадала в «широту паники». Теперь связи делят
+ *  перцентиль (0.5·equal), а wvf <= 0 шипом не считается вовсе. */
+function wvfPctRankAt(wvfs: (number | null)[], i: number, rankWindow = 252): number | null {
+  const w = wvfs[i]
+  if (w === null) return null
+  if (!(w > 0)) return 0
+  const from = Math.max(0, i - rankWindow + 1)
+  let count = 0
+  let less = 0
+  let equal = 0
+  for (let j = from; j <= i; j++) {
+    const wj = wvfs[j]
+    if (wj === null) continue
+    count += 1
+    if (wj < w) less += 1
+    else if (wj === w) equal += 1
+  }
+  return count >= 30 ? ((less + 0.5 * equal) / count) * 100 : null
+}
+
 /** Панель VixFix: текущее состояние + пер-барные шипы + исходы после шипов.
  *  Перцентиль каждого бара считается по СВОЕЙ истории (окно 252 баров назад
  *  от бара) — детерминировано и не перерисовывается. postStats — только
@@ -1173,24 +1230,13 @@ export function vixState(bars: Bar[], lookback = 22, rankWindow = 252, thrPctile
   const wvfs: (number | null)[] = new Array(n).fill(null)
   for (let i = lookback - 1; i < n; i++) wvfs[i] = wvfAt(closes, i, lookback)
 
-  const pctRankAt = (i: number): number | null => {
-    if (wvfs[i] === null) return null
-    const from = Math.max(0, i - rankWindow + 1)
-    let count = 0
-    let le = 0
-    for (let j = from; j <= i; j++) {
-      const w = wvfs[j]
-      if (w === null) continue
-      count += 1
-      if (w <= (wvfs[i] as number)) le += 1
-    }
-    return count >= 30 ? (le / count) * 100 : null
-  }
+  const pctRankAt = (i: number): number | null => wvfPctRankAt(wvfs, i, rankWindow)
 
   const iLast = n - 1
   const wvf = wvfs[iLast]
   const pctRank = pctRankAt(iLast)
-  const windowBars = Math.min(rankWindow, n)
+  // фактическая глубина окна перцентиля: при <30 значениях WVF ранг = null
+  const windowBars = pctRank === null ? null : Math.min(rankWindow, n)
 
   // шипы и исходы — только в ПОСЛЕДНЕМ rankWindow-окне: счётчик должен быть
   // сопоставим с показанным «Окно: N бар.» (вся история давала бы 58% шипов
@@ -1219,7 +1265,7 @@ export function vixState(bars: Bar[], lookback = 22, rankWindow = 252, thrPctile
   return {
     wvf,
     pctRank,
-    windowBars: wvf === null ? null : windowBars,
+    windowBars,
     spikes: spikeList.length,
     spikeList,
     postStats: spikeList.length > 0 ? { n: rets5.length, med5: med(rets5), med10: med(rets10) } : null,
@@ -1232,22 +1278,14 @@ export function vixEvents(bars: Bar[], depth = 10, thrPctile = 90): EventOut[] {
   const n = bars.length
   if (n < 30) return []
   const closes = bars.map((b) => b.close)
+  const wvfs: (number | null)[] = new Array(n).fill(null)
+  for (let i = 21; i < n; i++) wvfs[i] = wvfAt(closes, i)
   const eventsOut: EventOut[] = []
   for (let i = Math.max(21, n - depth); i < n; i++) {
-    const w = wvfAt(closes, i)
-    if (w === null) continue
-    const from = Math.max(0, i - 252 + 1)
-    let count = 0
-    let le = 0
-    for (let j = from; j <= i; j++) {
-      const wj = wvfAt(closes, j)
-      if (wj === null) continue
-      count += 1
-      if (wj <= w) le += 1
-    }
-    if (count < 30) continue
-    const pr = (le / count) * 100
-    if (pr < thrPctile) continue
+    const w = wvfs[i]
+    if (w === null || !(w > 0)) continue
+    const pr = wvfPctRankAt(wvfs, i, 252)
+    if (pr === null || pr < thrPctile) continue
     eventsOut.push({
       bar: i,
       time: bars[i].time,
@@ -1256,7 +1294,7 @@ export function vixEvents(bars: Bar[], depth = 10, thrPctile = 90): EventOut[] {
       price: bars[i].close,
       levelPrice: 0,
       score: 0,
-      detail: `VixFix-шип: отскок от 22-барного максимума закрытий ${w.toFixed(1)}% (${Math.round(pr)}-й перцентиль окна ${count}). Паническое сбрасывание — Williams VixFix «fake crash»: статистику продолжения — карточка «Паника продаж» вкладки уровней.`,
+      detail: `VixFix-шип: отскок от 22-барного максимума закрытий ${w.toFixed(1)}% (${Math.round(pr)}-й перцентиль окна ${Math.max(0, Math.min(i + 1, 252))}). Паническое сбрасывание — Williams VixFix «fake crash»: статистику продолжения — карточка «Паника продаж» вкладки уровней.`,
     })
   }
   return eventsOut
@@ -1301,34 +1339,36 @@ export function vsaEvents(bars: Bar[], depth = 40): EventOut[] {
  *  — последняя ПОЛНОСТЬЮ закрытая (агрегация как в periodLevels: только
  *  подтверждённые дневные бары); текущая (неполная) неделя в расчёт не входит,
  *  поэтому уровни не «плывут» в течение недели — не перерисовываются. */
-export function weeklyPivots(bars: Bar[]): FlowContext['pivots'] {
+export function weeklyPivots(bars: Bar[], nowMs = Date.now()): FlowContext['pivots'] {
   const n = bars.length
   if (n < 10) return null
-  const p = periodLevels(bars)
-  if (p.prevWeekHigh === null || p.prevWeekLow === null || p.prevWeekClose === null) return null
-  const h = p.prevWeekHigh
-  const l = p.prevWeekLow
-  const c = p.prevWeekClose
+  const refT = liveRefTime(bars, nowMs)
+  const curWeekStart = mondayStartMs(refT)
+  // Неделя-источник = последняя ПОЛНОСТЬЮ закрытая неделя строго до текущей
+  // календарной (в понедельник это пятница прошедшей недели, а не позапрошлая).
+  let srcStart = -Infinity
+  for (const b of bars) {
+    const ws = mondayStartMs(b.time)
+    if (ws < curWeekStart && ws > srcStart) srcStart = ws
+  }
+  if (!Number.isFinite(srcStart)) return null
+  let h = -Infinity
+  let l = Infinity
+  let c = 0
+  let weekStart: number | null = null
+  let barsAgo = 0
+  for (const b of bars) {
+    const ws = mondayStartMs(b.time)
+    if (ws === srcStart) {
+      if (b.high > h) h = b.high
+      if (b.low < l) l = b.low
+      c = b.close
+      if (weekStart === null) weekStart = b.time
+    } else if (ws === curWeekStart) barsAgo += 1
+  }
+  if (weekStart === null || !Number.isFinite(h) || !Number.isFinite(l)) return null
   const pp = (h + l + c) / 3
   const rng = h - l
-  // barsAgo: сколько подтверждённых баров ТЕКУЩЕЙ недели висит после
-  // недели-источника (1 — неделя закрылась последним баром пятницы…)
-  const curWeek = weekKey(bars[n - 1].time)
-  let barsAgo = 0
-  for (let i = n - 1; i >= 0 && weekKey(bars[i].time) === curWeek; i--) barsAgo++
-  // неделя-источник: первый дневной бар прошлой недели (честная отметка, от чего посчитано)
-  let weekStart: number | null = null
-  for (let i = 0; i < n; i++) {
-    const wk = weekKey(bars[i].time)
-    if (wk !== curWeek && weekKey(bars[Math.min(i + 1, n - 1)].time) === curWeek) {
-      // bars[i] — последний бар недели ПЕРЕД текущей (её последний бар)
-      // ищем первый бар той же недели, что и bars[i]
-      const srcWk = wk
-      for (let j = i; j >= 0 && weekKey(bars[j].time) === srcWk; j--) weekStart = bars[j].time
-      break
-    }
-  }
-  if (weekStart === null) return null
   return {
     pp,
     r1: 2 * pp - l,
@@ -1403,7 +1443,10 @@ export function confluenceZones(
     }
   }
   for (let i = 1; i < tagged.length; i++) {
-    if (tagged[i].p - cluster[0].p <= tol) cluster.push(tagged[i])
+    // single-linkage: сосед соединяется с предыдущей точкой кластера, а не с
+    // первой (якорь cluster[0] терял валидный конфлюенс: [100(sr),100.4(sr),100.8(poc)]
+    // при tol=0.5 распадался на два одно-источниковых кластера и отбрасывался)
+    if (tagged[i].p - tagged[i - 1].p <= tol) cluster.push(tagged[i])
     else {
       flush()
       cluster = [tagged[i]]
@@ -1453,7 +1496,7 @@ export function dividendGapStats(
     // только гэпы ВНИЗ у отсечек (гэп вверх у дивиденда — не дивидендный эффект)
     if (!(gapPct <= -thresholdPct)) continue
     const barUtc = isoUtc(mskIsoOfBar(bars[i].time))
-    const daysAfter = cut.map((c) => Math.round((barUtc - c) / DAY_MS)).filter((d) => d >= 0 && d <= horizonDays)
+    const daysAfter = cut.map((c) => Math.round((barUtc - c) / DAY_MS)).filter((d) => d >= 1 && d <= horizonDays)
     if (daysAfter.length === 0) continue
     nDiv += 1
     pctSum += -gapPct
@@ -2062,21 +2105,7 @@ export function vixPctRankTail(closes: number[], tail = 20, lookback = 22, rankW
   for (let i = lookback - 1; i < n; i++) wvfs[i] = wvfAt(closes, i, lookback)
   const out: (number | null)[] = []
   for (let i = Math.max(lookback - 1, n - tail); i < n; i++) {
-    const w = wvfs[i]
-    if (w === null) {
-      out.push(null)
-      continue
-    }
-    const from = Math.max(0, i - rankWindow + 1)
-    let count = 0
-    let le = 0
-    for (let j = from; j <= i; j++) {
-      const wj = wvfs[j]
-      if (wj === null) continue
-      count += 1
-      if (wj <= w) le += 1
-    }
-    out.push(count >= 30 ? (le / count) * 100 : null)
+    out.push(wvfPctRankAt(wvfs, i, rankWindow))
   }
   return out
 }
@@ -2123,7 +2152,9 @@ export function marketSmt(
   }
   let brMaxAll = -Infinity
   let idxMaxAll = -Infinity
-  for (let i = 0; i < n; i++) {
+  // fromHigh — от максимума ТОГО ЖЕ N-дневного окна, что и newHigh (раньше
+  // брался максимум всей переданной истории 80–110 дней при days=20)
+  for (let i = Math.max(0, n - lookback); i < n; i++) {
     if (brVals[i] > brMaxAll) brMaxAll = brVals[i]
     if (idxVals[i] > idxMaxAll) idxMaxAll = idxVals[i]
   }
@@ -2288,12 +2319,15 @@ export async function buildFlowContext(opts: {
     }
   }
 
-  // AVWAP от старта текущей недели (якорь = правило, без взгляда в будущее)
-  const curWeek = weekKey(bars[n - 1].time)
+  // AVWAP от старта текущей недели (якорь = правило, без взгляда в будущее).
+  // Текущая неделя — календарная для живого ряда (см. liveRefTime): в
+  // понедельник без подтверждённых баров недели якорь честно null.
+  const curWeekStart = mondayStartMs(liveRefTime(bars))
   let weekIdx = -1
   for (let i = n - 1; i >= 0; i--) {
-    if (weekKey(bars[i].time) === curWeek) weekIdx = i
-    else break
+    const ws = mondayStartMs(bars[i].time)
+    if (ws === curWeekStart) weekIdx = i
+    else if (ws < curWeekStart) break
   }
   // якорь осмыслен от 2 баров недели (одиночный понедельник — просто цена дня);
   // в начале недели бар может быть один — тогда якорь появится со вторника

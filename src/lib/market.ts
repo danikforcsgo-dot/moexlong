@@ -24,6 +24,49 @@ export function isMoexInterval(v: string): v is MoexInterval {
   return v === '1D' || v === '1h' || v === '10m'
 }
 
+// Общее состояние процесса (globalThis): в production standalone у каждого
+// route-бандла свой экземпляр модуля — без этого кэш котировок, брейкеры,
+// паузы провайдеров и статус-карточка дублировались между маршрутами
+interface MarketSharedState {
+  finamCandlePausedUntil: number
+  tbCandlePausedUntil: number
+  tbQuoteFail: QuoteFailClass
+  finamQuoteFail: QuoteFailClass
+  finamQuotesPausedUntil: number
+  tbQuotesPausedUntil: number
+  lastFinamOkAt: number | null
+  lastFinamFailAt: number | null
+  lastTbOkAt: number | null
+  lastTbFailAt: number | null
+  lastTbOkSource: string
+  lastAutoProbeAt: number
+  autoProbeFlight: Promise<void> | null
+  quotesCache: { at: number; map: Map<string, MoexQuote>; source?: string } | null
+  boardProbe: Promise<QuotesResult | null> | null
+  singleCache: Map<string, { at: number; quote: MoexQuote | null }>
+  indexCache: { at: number; idx: MoexIndex } | null
+}
+const gMarketState = globalThis as unknown as { __marketSharedState?: MarketSharedState }
+const MKT: MarketSharedState = (gMarketState.__marketSharedState ??= {
+  finamCandlePausedUntil: 0,
+  tbCandlePausedUntil: 0,
+  tbQuoteFail: '',
+  finamQuoteFail: '',
+  finamQuotesPausedUntil: 0,
+  tbQuotesPausedUntil: 0,
+  lastFinamOkAt: null,
+  lastFinamFailAt: null,
+  lastTbOkAt: null,
+  lastTbFailAt: null,
+  lastTbOkSource: '',
+  lastAutoProbeAt: 0,
+  autoProbeFlight: null,
+  quotesCache: null,
+  boardProbe: null,
+  singleCache: new Map(),
+  indexCache: null,
+})
+
 // ---------------------------------------------------------------------------
 // Candles — Finam (primary) → T-Bank (reserve)
 // ---------------------------------------------------------------------------
@@ -33,8 +76,6 @@ export interface ProviderCandles {
   provider: 'finam' | 't-bank'
 }
 
-let finamCandlePausedUntil = 0
-let tbCandlePausedUntil = 0
 
 /**
  * Real candles from the first working provider: Finam Trade API (primary)
@@ -44,7 +85,7 @@ let tbCandlePausedUntil = 0
 export async function fetchProviderCandles(ticker: string, interval: string): Promise<ProviderCandles> {
   const now = Date.now()
   // 1) Finam — primary live source
-  if (now >= finamCandlePausedUntil) {
+  if (now >= MKT.finamCandlePausedUntil) {
     try {
       const { fetchFinamCandles } = await import('./finam')
       const bars = await fetchFinamCandles(ticker, interval)
@@ -55,18 +96,18 @@ export async function fetchProviderCandles(ticker: string, interval: string): Pr
       // process-wide 5-min pause, otherwise one exotic ticker starves every
       // other symbol of real data
       const { isFinamInstrumentError } = await import('./finam')
-      if (!isFinamInstrumentError(e)) finamCandlePausedUntil = now + PROVIDER_PAUSE_MS
+      if (!isFinamInstrumentError(e)) MKT.finamCandlePausedUntil = now + PROVIDER_PAUSE_MS
     }
   }
   // 2) T-Bank Invest API — reserve exchange feed
-  if (now >= tbCandlePausedUntil) {
+  if (now >= MKT.tbCandlePausedUntil) {
     try {
       const { fetchTinkoffCandles } = await import('./tinkoff')
       const bars = await fetchTinkoffCandles(ticker, interval)
       return { bars, provider: 't-bank' }
     } catch (e) {
       const { isTinkoffInstrumentError } = await import('./tinkoff')
-      if (!isTinkoffInstrumentError(e)) tbCandlePausedUntil = now + PROVIDER_PAUSE_MS
+      if (!isTinkoffInstrumentError(e)) MKT.tbCandlePausedUntil = now + PROVIDER_PAUSE_MS
     }
   }
   // 3) both providers are in their probe-pause windows → fail fast so the
@@ -105,8 +146,6 @@ export interface QuotesResult {
 // (circuit breaker) маскирует исходную ошибку («circuit breaker open»), поэтому
 // «other» не затирает более специфичный класс, а успех сбрасывает его.
 type QuoteFailClass = '' | 'no-token' | 'auth' | 'other'
-let tbQuoteFail: QuoteFailClass = ''
-let finamQuoteFail: QuoteFailClass = ''
 
 // Provider status tracking for the /api/providers endpoint (Setup tab):
 // last success/failure timestamps per provider + the current pause windows.
@@ -123,14 +162,7 @@ export interface QuoteProviderStatus {
   lastFailAt: number | null
 }
 
-let finamQuotesPausedUntil = 0
-let tbQuotesPausedUntil = 0
-let lastFinamOkAt: number | null = null
-let lastFinamFailAt: number | null = null
-let lastTbOkAt: number | null = null
-let lastTbFailAt: number | null = null
 // чем Т-Банк отвечал последний раз (для честного текста карточки)
-let lastTbOkSource = ''
 
 const SOURCE_LABELS: Record<string, string> = {
   GetLastPrices: 'лента (резерв)',
@@ -164,14 +196,14 @@ void (async () => {
     const { setTinkoffStatusListener } = await import('./tinkoff')
     setTinkoffStatusListener((u) => {
       if (u.ok) {
-        lastTbOkAt = u.at
-        lastTbFailAt = null
-        tbQuoteFail = ''
-        tbQuotesPausedUntil = 0
-        lastTbOkSource = SOURCE_LABELS[u.detail] ?? humanizeMethod(u.detail)
+        MKT.lastTbOkAt = u.at
+        MKT.lastTbFailAt = null
+        MKT.tbQuoteFail = ''
+        MKT.tbQuotesPausedUntil = 0
+        MKT.lastTbOkSource = SOURCE_LABELS[u.detail] ?? humanizeMethod(u.detail)
       } else {
-        lastTbFailAt = u.at
-        if (u.failClass !== 'other' || tbQuoteFail === '') tbQuoteFail = u.failClass
+        MKT.lastTbFailAt = u.at
+        if (u.failClass !== 'other' || MKT.tbQuoteFail === '') MKT.tbQuoteFail = u.failClass
       }
     })
   } catch {
@@ -180,14 +212,14 @@ void (async () => {
 })()
 
 function finamFailDetail(): string {
-  if (finamQuoteFail === 'no-token') return 'Финам: ключ FINAM_API_KEY не настроен'
-  if (finamQuoteFail === 'auth') return 'Финам: ключ отклонён (401/403) — проверьте токен'
+  if (MKT.finamQuoteFail === 'no-token') return 'Финам: ключ FINAM_API_KEY не настроен'
+  if (MKT.finamQuoteFail === 'auth') return 'Финам: ключ отклонён (401/403) — проверьте токен'
   return 'Финам недоступен (сеть/квота)'
 }
 
 function tbFailDetail(): string {
-  if (tbQuoteFail === 'no-token') return 'Т-Банк: ключ TINKOFF_TOKEN не настроен'
-  if (tbQuoteFail === 'auth') return 'Т-Банк: ключ отклонён (401/403) — проверьте токен'
+  if (MKT.tbQuoteFail === 'no-token') return 'Т-Банк: ключ TINKOFF_TOKEN не настроен'
+  if (MKT.tbQuoteFail === 'auth') return 'Т-Банк: ключ отклонён (401/403) — проверьте токен'
   return 'Т-Банк недоступен (сеть)'
 }
 
@@ -224,17 +256,17 @@ export function getQuoteProviderStatuses(): QuoteProviderStatus[] {
     }
   }
   return [
-    mk('finam', true, !!process.env.FINAM_API_KEY?.trim(), finamQuoteFail, lastFinamOkAt, lastFinamFailAt, finamQuotesPausedUntil, finamFailDetail),
+    mk('finam', true, !!process.env.FINAM_API_KEY?.trim(), MKT.finamQuoteFail, MKT.lastFinamOkAt, MKT.lastFinamFailAt, MKT.finamQuotesPausedUntil, finamFailDetail),
     mk(
       'tinkoff',
       false,
       !!process.env.TINKOFF_TOKEN?.trim(),
-      tbQuoteFail,
-      lastTbOkAt,
-      lastTbFailAt,
-      tbQuotesPausedUntil,
+      MKT.tbQuoteFail,
+      MKT.lastTbOkAt,
+      MKT.lastTbFailAt,
+      MKT.tbQuotesPausedUntil,
       tbFailDetail,
-      lastTbOkSource ? `отвечает (${lastTbOkSource})` : 'живая лента отвечает',
+      MKT.lastTbOkSource ? `отвечает (${MKT.lastTbOkSource})` : 'живая лента отвечает',
     ),
   ]
 }
@@ -254,23 +286,23 @@ export async function probeQuoteProviders(): Promise<
       const q = await fetchFinamQuoteOne('SBER')
       const ms = Date.now() - t0
       if (q && (q.last != null || q.prev != null)) {
-        lastFinamOkAt = Date.now()
-        lastFinamFailAt = null
-        finamQuoteFail = ''
-        finamQuotesPausedUntil = 0
+        MKT.lastFinamOkAt = Date.now()
+        MKT.lastFinamFailAt = null
+        MKT.finamQuoteFail = ''
+        MKT.finamQuotesPausedUntil = 0
         out.push({ id: 'finam', ok: true, ms, detail: `SBER ${q.last ?? '—'} ₽` })
       } else {
-        lastFinamFailAt = Date.now()
-        finamQuoteFail = 'other'
+        MKT.lastFinamFailAt = Date.now()
+        MKT.finamQuoteFail = 'other'
         out.push({ id: 'finam', ok: false, ms, detail: 'котировка SBER пустая' })
       }
     } catch (e) {
       const ms = Date.now() - t0
       const msg = e instanceof Error ? e.message : String(e)
-      lastFinamFailAt = Date.now()
-      if (/FINAM_API_KEY is not configured/.test(msg)) finamQuoteFail = 'no-token'
-      else if (/Finam auth failed/.test(msg)) finamQuoteFail = 'auth'
-      else finamQuoteFail = 'other'
+      MKT.lastFinamFailAt = Date.now()
+      if (/FINAM_API_KEY is not configured/.test(msg)) MKT.finamQuoteFail = 'no-token'
+      else if (/Finam auth failed/.test(msg)) MKT.finamQuoteFail = 'auth'
+      else MKT.finamQuoteFail = 'other'
       out.push({ id: 'finam', ok: false, ms, detail: msg.slice(0, 160) })
     }
   }
@@ -281,26 +313,24 @@ export async function probeQuoteProviders(): Promise<
       const { probeTinkoffAuth } = await import('./tinkoff')
       const r = await probeTinkoffAuth()
       const ms = Date.now() - t0
-      lastTbOkAt = Date.now()
-      lastTbFailAt = null
-      tbQuoteFail = ''
-      tbQuotesPausedUntil = 0
+      MKT.lastTbOkAt = Date.now()
+      MKT.lastTbFailAt = null
+      MKT.tbQuoteFail = ''
+      MKT.tbQuotesPausedUntil = 0
       out.push({ id: 'tinkoff', ok: true, ms, detail: `${r.accounts} сч. · ${r.accessLevel}` })
     } catch (e) {
       const ms = Date.now() - t0
       const msg = e instanceof Error ? e.message : String(e)
-      lastTbFailAt = Date.now()
-      if (/TINKOFF_TOKEN is not configured/.test(msg)) tbQuoteFail = 'no-token'
-      else if (/401|403|auth|rejected/i.test(msg)) tbQuoteFail = 'auth'
-      else tbQuoteFail = 'other'
+      MKT.lastTbFailAt = Date.now()
+      if (/TINKOFF_TOKEN is not configured/.test(msg)) MKT.tbQuoteFail = 'no-token'
+      else if (/401|403|auth|rejected/i.test(msg)) MKT.tbQuoteFail = 'auth'
+      else MKT.tbQuoteFail = 'other'
       out.push({ id: 'tinkoff', ok: false, ms, detail: msg.slice(0, 160) })
     }
   }
   return out
 }
 
-let lastAutoProbeAt = 0
-let autoProbeFlight: Promise<void> | null = null
 
 /** Честное исполнение обещания «фоновый опрос» с карточки провайдеров: пока
  * хоть один провайдер в 'idle' (не привлекался в этой сессии), раз в maxAgeMs
@@ -309,16 +339,16 @@ let autoProbeFlight: Promise<void> | null = null
  * в тот же статус, который читает карточка. Никогда не бросает. */
 export async function ensureProvidersProbed(maxAgeMs = 60_000): Promise<void> {
   const needs = getQuoteProviderStatuses().some((p) => p.state === 'idle')
-  if (!needs || Date.now() - lastAutoProbeAt < maxAgeMs) return
-  if (autoProbeFlight) return autoProbeFlight
-  autoProbeFlight = probeQuoteProviders()
+  if (!needs || Date.now() - MKT.lastAutoProbeAt < maxAgeMs) return
+  if (MKT.autoProbeFlight) return MKT.autoProbeFlight
+  MKT.autoProbeFlight = probeQuoteProviders()
     .then(() => undefined)
     .catch(() => undefined)
     .finally(() => {
-      lastAutoProbeAt = Date.now()
-      autoProbeFlight = null
+      MKT.lastAutoProbeAt = Date.now()
+      MKT.autoProbeFlight = null
     })
-  await autoProbeFlight
+  await MKT.autoProbeFlight
 }
 
 function classifyTbQuoteError(msg: string): QuoteFailClass {
@@ -335,12 +365,12 @@ function classifyFinamQuoteError(msg: string): QuoteFailClass {
 
 function composeQuoteProblem(): string {
   let finam = 'Финам недоступен'
-  if (finamQuoteFail === 'no-token') finam = 'Финам: ключ FINAM_API_KEY не настроен'
-  else if (finamQuoteFail === 'auth') finam = 'Финам: ключ отклонён (401/403) — проверьте токен'
+  if (MKT.finamQuoteFail === 'no-token') finam = 'Финам: ключ FINAM_API_KEY не настроен'
+  else if (MKT.finamQuoteFail === 'auth') finam = 'Финам: ключ отклонён (401/403) — проверьте токен'
   let tb = 'Т-Банк недоступен'
-  if (tbQuoteFail === 'no-token') tb = 'Т-Банк: ключ TINKOFF_TOKEN не настроен'
-  else if (tbQuoteFail === 'auth') tb = 'Т-Банк: ключ отклонён (401/403) — проверьте токен'
-  else if (tbQuoteFail === '') tb = 'Т-Банк: резерв не привлекался в этой сессии'
+  if (MKT.tbQuoteFail === 'no-token') tb = 'Т-Банк: ключ TINKOFF_TOKEN не настроен'
+  else if (MKT.tbQuoteFail === 'auth') tb = 'Т-Банк: ключ отклонён (401/403) — проверьте токен'
+  else if (MKT.tbQuoteFail === '') tb = 'Т-Банк: резерв не привлекался в этой сессии'
   return `${finam}, ${tb}`
 }
 
@@ -348,14 +378,12 @@ const QUOTES_BLOCK_MS = 2_500
 const QUOTES_TTL_MS = 5_000
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-let quotesCache: { at: number; map: Map<string, MoexQuote>; source?: string } | null = null
-let boardProbe: Promise<QuotesResult | null> | null = null
 
 /** carry-over: tickers a provider does not list (e.g. GAZPP on T-Bank) keep
  *  their last known quote instead of vanishing from the header every 5s poll */
 async function carryOverMissing(map: Map<string, MoexQuote>): Promise<void> {
   const { allSymbols } = await import('./universes')
-  const known = [...(quotesCache?.map ?? (await loadPersistedQuotes().catch(() => null))?.map ?? new Map<string, MoexQuote>())]
+  const known = [...(MKT.quotesCache?.map ?? (await loadPersistedQuotes().catch(() => null))?.map ?? new Map<string, MoexQuote>())]
   for (const s of allSymbols()) {
     if (!map.has(s.ticker)) {
       const old = known.find(([t]) => t === s.ticker)?.[1]
@@ -375,24 +403,24 @@ async function tryFinamQuotes(): Promise<Map<string, MoexQuote> | null> {
     const { fetchFinamQuotes } = await import('./finam')
     const fm = await fetchFinamQuotes(allSymbols().map((s) => s.ticker))
     if (fm.size === 0) {
-      finamQuoteFail = 'other'
+      MKT.finamQuoteFail = 'other'
       return null
     }
     await carryOverMissing(fm)
-    if (!quotesCache || Date.now() - quotesCache.at > 30_000) {
+    if (!MKT.quotesCache || Date.now() - MKT.quotesCache.at > 30_000) {
       void persistQuotes([...fm.values()], 'finam').catch(() => {})
     }
-    quotesCache = { at: Date.now(), map: fm, source: 'finam' }
-    finamQuoteFail = ''
-    lastFinamOkAt = Date.now()
-    lastFinamFailAt = null
+    MKT.quotesCache = { at: Date.now(), map: fm, source: 'finam' }
+    MKT.finamQuoteFail = ''
+    MKT.lastFinamOkAt = Date.now()
+    MKT.lastFinamFailAt = null
     return fm
   } catch (e) {
     // диагностика в серверный лог, наружу — обезличенный класс
     console.warn('[finam quotes]', e instanceof Error ? e.message : String(e))
-    lastFinamFailAt = Date.now()
+    MKT.lastFinamFailAt = Date.now()
     const c = classifyFinamQuoteError(e instanceof Error ? e.message : String(e))
-    if (c !== 'other' || finamQuoteFail === '') finamQuoteFail = c
+    if (c !== 'other' || MKT.finamQuoteFail === '') MKT.finamQuoteFail = c
     return null
   }
 }
@@ -407,26 +435,26 @@ async function tryTinkoffQuotes(): Promise<Map<string, MoexQuote> | null> {
     const { fetchTinkoffQuotes } = await import('./tinkoff')
     const tb = await fetchTinkoffQuotes(allSymbols().map((s) => s.ticker))
     if (tb.size === 0) {
-      tbQuoteFail = 'other'
+      MKT.tbQuoteFail = 'other'
       return null
     }
     await carryOverMissing(tb)
-    if (!quotesCache || Date.now() - quotesCache.at > 30_000) {
+    if (!MKT.quotesCache || Date.now() - MKT.quotesCache.at > 30_000) {
       void persistQuotes([...tb.values()], 't-bank').catch(() => {})
     }
-    quotesCache = { at: Date.now(), map: tb, source: 't-bank' }
-    tbQuoteFail = ''
-    lastTbOkAt = Date.now()
-    lastTbFailAt = null
+    MKT.quotesCache = { at: Date.now(), map: tb, source: 't-bank' }
+    MKT.tbQuoteFail = ''
+    MKT.lastTbOkAt = Date.now()
+    MKT.lastTbFailAt = null
     return tb
   } catch (e) {
     // диагностический лог: класс ошибки уходит наружу обезличенно (composeQuoteProblem),
     // но реальная причина должна оставаться в серверном логе — иначе клин
     // котировок недиагностируем (инцидент 2026-12-11)
     console.warn('[t-bank quotes]', e instanceof Error ? e.message : String(e))
-    lastTbFailAt = Date.now()
+    MKT.lastTbFailAt = Date.now()
     const c = classifyTbQuoteError(e instanceof Error ? e.message : String(e))
-    if (c !== 'other' || tbQuoteFail === '') tbQuoteFail = c
+    if (c !== 'other' || MKT.tbQuoteFail === '') MKT.tbQuoteFail = c
     return null
   }
 }
@@ -444,32 +472,32 @@ async function tryTinkoffQuotes(): Promise<Map<string, MoexQuote> | null> {
  */
 export async function fetchMoexQuotes(ttlMs = QUOTES_TTL_MS): Promise<QuotesResult> {
   const now = Date.now()
-  if (quotesCache && now - quotesCache.at < ttlMs) {
-    return { map: quotesCache.map, stale: false, ageMs: 0, source: quotesCache.source ?? 'finam' }
+  if (MKT.quotesCache && now - MKT.quotesCache.at < ttlMs) {
+    return { map: MKT.quotesCache.map, stale: false, ageMs: 0, source: MKT.quotesCache.source ?? 'finam' }
   }
 
   // live probe: Finam first, T-Bank reserve; null when both are unavailable/paused
   const probeBoard = (): Promise<QuotesResult | null> => {
-    if (boardProbe) return boardProbe
+    if (MKT.boardProbe) return MKT.boardProbe
     const p = (async (): Promise<QuotesResult | null> => {
-      if (now >= finamQuotesPausedUntil) {
+      if (now >= MKT.finamQuotesPausedUntil) {
         const finam = await tryFinamQuotes()
         if (finam) return { map: finam, stale: false, ageMs: 0, source: 'finam' }
         // квотный отказ (429) гаснет со сбросом скользящего окна Финама —
         // короткая пауза проб вместо генеральной 5-минутной (finamQuotesPauseMs)
         const { finamQuotesPauseMs } = await import('./finam')
-        finamQuotesPausedUntil = now + finamQuotesPauseMs(PROVIDER_PAUSE_MS)
+        MKT.finamQuotesPausedUntil = now + finamQuotesPauseMs(PROVIDER_PAUSE_MS)
       }
-      if (now >= tbQuotesPausedUntil) {
+      if (now >= MKT.tbQuotesPausedUntil) {
         const tb = await tryTinkoffQuotes()
         if (tb) return { map: tb, stale: false, ageMs: 0, source: 't-bank' }
-        tbQuotesPausedUntil = now + PROVIDER_PAUSE_MS
+        MKT.tbQuotesPausedUntil = now + PROVIDER_PAUSE_MS
       }
       return null
     })()
-    boardProbe = p
+    MKT.boardProbe = p
     void p.finally(() => {
-      if (boardProbe === p) boardProbe = null
+      if (MKT.boardProbe === p) MKT.boardProbe = null
     }).catch(() => {})
     return p
   }
@@ -483,12 +511,12 @@ export async function fetchMoexQuotes(ttlMs = QUOTES_TTL_MS): Promise<QuotesResu
   // actual reason per provider (no token / rejected token / network) instead
   // of a generic «unreachable» (2026-12-10).
   const staleError = `Котировки недоступны: ${composeQuoteProblem()} — отдаём последний известный снапшот`
-  if (quotesCache) {
+  if (MKT.quotesCache) {
     return {
-      map: quotesCache.map,
+      map: MKT.quotesCache.map,
       stale: true,
-      ageMs: Date.now() - quotesCache.at,
-      error: `${staleError} (источник данных снапшота: ${quotesCache.source ?? 'резерв'})`,
+      ageMs: Date.now() - MKT.quotesCache.at,
+      error: `${staleError} (источник данных снапшота: ${MKT.quotesCache.source ?? 'резерв'})`,
     }
   }
   // persisted snapshot from a previous process (up to 6h old); the writer's
@@ -496,9 +524,9 @@ export async function fetchMoexQuotes(ttlMs = QUOTES_TTL_MS): Promise<QuotesResu
   // provider's data after a restart (audit, data §4)
   const persisted = await loadPersistedQuotes().catch(() => null)
   if (persisted) {
-    quotesCache = { at: persisted.at, map: persisted.map, source: persisted.source ?? 'finam' }
+    MKT.quotesCache = { at: persisted.at, map: persisted.map, source: persisted.source ?? 'finam' }
     return {
-      map: quotesCache.map,
+      map: MKT.quotesCache.map,
       stale: true,
       ageMs: Date.now() - persisted.at,
       error: `${staleError} (источник данных снапшота: ${persisted.source ?? 'резерв'})`,
@@ -574,15 +602,14 @@ async function loadPersistedQuotes(): Promise<{ at: number; map: Map<string, Moe
 // polling when the board probe is paused). Own mini-cache.
 // ---------------------------------------------------------------------------
 
-const singleCache = new Map<string, { at: number; quote: MoexQuote | null }>()
 const SINGLE_TTL_MS = 5_000
 // opportunistic prune: the cache is keyed by user-controlled secids from the
 // quotes route — without pruning, random secids grow the Map without bound
 // (audit, data §3). Entries older than 10× TTL are dropped on every call.
 function pruneSingleCache(): void {
   const now = Date.now()
-  for (const [k, v] of singleCache) {
-    if (now - v.at > SINGLE_TTL_MS * 10) singleCache.delete(k)
+  for (const [k, v] of MKT.singleCache) {
+    if (now - v.at > SINGLE_TTL_MS * 10) MKT.singleCache.delete(k)
   }
 }
 
@@ -590,11 +617,11 @@ export async function fetchMoexQuoteSingle(secidRaw: string): Promise<MoexQuote 
   const secid = secidRaw.trim().toUpperCase()
   if (!secid) return null
   pruneSingleCache()
-  const hit = singleCache.get(secid)
+  const hit = MKT.singleCache.get(secid)
   if (hit && Date.now() - hit.at < SINGLE_TTL_MS) return hit.quote
   const { fetchFinamQuoteOne } = await import('./finam')
   const quote = await fetchFinamQuoteOne(secid)
-  singleCache.set(secid, { at: Date.now(), quote })
+  MKT.singleCache.set(secid, { at: Date.now(), quote })
   return quote
 }
 
@@ -620,12 +647,11 @@ export interface MoexIndex {
 
 const INDEX_TTL_MS = 60_000 // index updates are slower than tick-by-tick quotes
 const INDEX_STALE_MAX_MS = 6 * 3600 * 1000 // hide the chip beyond this
-let indexCache: { at: number; idx: MoexIndex } | null = null
 
 // Persisted fallback (SCHEMA UNTOUCHED): the EXISTING QuoteSnapshot row
 // id='imoex' REUSES its `quotes` JSON column for the INDEX snapshot — a
 // single MoexIndex object (NOT the TQBR quotes array stored under
-// id='tqbr-board'). Unlike indexCache it survives process restarts, so the
+// id='tqbr-board'). Unlike MKT.indexCache it survives process restarts, so the
 // header chip stays alive across a deploy even while Finam is unreachable.
 const INDEX_SNAPSHOT_ID = 'imoex'
 const INDEX_SNAPSHOT_MAX_AGE_MS = 24 * 3600 * 1000 // older than 24h → not honest, hide the chip
@@ -653,7 +679,9 @@ async function loadPersistedIndexSnapshot(): Promise<MoexIndex | null> {
     // corrupted JSON → null (chip hides, no 5xx ever leaves this module)
     const parsed = JSON.parse(row.quotes) as MoexIndex | null
     if (parsed && typeof parsed === 'object' && Number.isFinite(parsed.value) && parsed.value > 0) {
-      return { ...parsed, stale: false }
+      // persisted-снимок всегда несвежий (живой источник — только Finam);
+      // stale:false вводил UI в заблуждение и кэшировался на 60с как «живой»
+      return { ...parsed, stale: true }
     }
     return null
   } catch {
@@ -663,8 +691,8 @@ async function loadPersistedIndexSnapshot(): Promise<MoexIndex | null> {
 
 /** last-known-good snapshot (in-process, up to 6h old) or null → UI hides the chip */
 function serveStaleIndex(now: number): MoexIndex | null {
-  if (indexCache && now - indexCache.at <= INDEX_STALE_MAX_MS) {
-    return { ...indexCache.idx, stale: true }
+  if (MKT.indexCache && now - MKT.indexCache.at <= INDEX_STALE_MAX_MS) {
+    return { ...MKT.indexCache.idx, stale: true }
   }
   return null
 }
@@ -677,19 +705,19 @@ async function serveStaleOrPersistedIndex(now: number): Promise<MoexIndex | null
   if (persisted) {
     // warm the in-process cache: the next polls (60s TTL, then the stale
     // chain) serve from memory instead of re-reading the DB every time
-    indexCache = { at: now, idx: persisted }
+    MKT.indexCache = { at: now, idx: persisted }
   }
   return persisted
 }
 
 export async function fetchMoexIndex(): Promise<MoexIndex | null> {
   const now = Date.now()
-  if (indexCache && now - indexCache.at < INDEX_TTL_MS) return indexCache.idx
+  if (MKT.indexCache && now - MKT.indexCache.at < INDEX_TTL_MS) return MKT.indexCache.idx
 
   try {
     const { fetchFinamIndex } = await import('./finam')
     const idx = await fetchFinamIndex()
-    indexCache = { at: now, idx }
+    MKT.indexCache = { at: now, idx }
     // best-effort persist (fire-and-forget): the snapshot is what revives the
     // chip after a process restart during a Finam outage
     void persistIndexSnapshot(idx)

@@ -188,7 +188,7 @@ export default function Home() {
   const analysisSeqRef = useRef(0)
   // quote single-flight: a degraded network lets 10s polls overlap and the
   // stale response would paint an old price last
-  const quoteInFlightRef = useRef(false)
+  const quoteInFlightRef = useRef<string | null>(null) // тикер запроса in-flight (не bool: смена тикера не должна ждать чужой abort)
   const paramsRef = useRef(params)
   // current symbol/interval for response guards: a background poll launched
   // for ticker X must never apply its result after the user switched to Y —
@@ -213,6 +213,10 @@ export default function Home() {
   // edit as saved (consilium 2-c #1 — edits made during the request were
   // silently lost while the UI showed "saved")
   const changeSeqRef = useRef(0)
+  // seq изменения, на котором авто-сохранение уже упало: пока пользователь не
+  // сделал новую правку, таймер не перевзводится (иначе ошибка PUT 401/500
+  // запускала вечный цикл запрос + toast каждые 1.2с)
+  const autoSaveBlockedSeqRef = useRef(-1)
   // mirror of `booted` for event handlers: pre-boot edits (hotkeys / header
   // toggles / recompute) would be silently overwritten when boot applies
   // ui/symbol/interval — ignore interactions until the boot completes
@@ -286,16 +290,18 @@ export default function Home() {
   // quote совпадает с текущим тикером — старый тикер исчезает из хедера
   // мгновенно, ещё раньше, чем это делал эффект.
   useEffect(() => {
-    if (!sym?.ticker) return
+    const ticker = sym?.ticker
+    if (!ticker) return
     let alive = true
     const controller = new AbortController()
     const load = async () => {
-      // single-flight: overlapping 10s polls must not let an OLD response
-      // land last and paint a stale price on the chip
-      if (quoteInFlightRef.current) return
-      quoteInFlightRef.current = true
+      // single-flight на ТИКЕР: старый запрос после смены тикера не блокирует
+      // первый запрос нового (раньше bool-ref оставался true до finally
+      // аборченного промиса → чип нового тикера пустел до 10с)
+      if (quoteInFlightRef.current === ticker) return
+      quoteInFlightRef.current = ticker
       try {
-        const q = await fetchQuote(sym.ticker, controller.signal)
+        const q = await fetchQuote(ticker, controller.signal)
         if (!alive) return
         // keep last-known on a failed/empty poll instead of wiping the chip
         // (a single failed 10s poll must not unmount the header price)
@@ -303,7 +309,7 @@ export default function Home() {
       } catch {
         // keep last known quote
       } finally {
-        quoteInFlightRef.current = false
+        if (quoteInFlightRef.current === ticker) quoteInFlightRef.current = null
       }
     }
     void load()
@@ -314,6 +320,7 @@ export default function Home() {
       alive = false
       controller.abort()
       clearInterval(t)
+      if (quoteInFlightRef.current === ticker) quoteInFlightRef.current = null
     }
   }, [sym?.ticker])
 
@@ -563,6 +570,13 @@ export default function Home() {
   // repeats of already-alerted rows are silent, no matter how the polls
   // interleave (StrictMode double-mount, overlapping intervals). ----
   const signalFetchingRef = useRef(false) // single-flight: never stack polls
+  const pageAliveRef = useRef(true) // размонтирование: не тостить/не звонить после unmount
+  useEffect(() => {
+    pageAliveRef.current = true
+    return () => {
+      pageAliveRef.current = false
+    }
+  }, [])
   const signalPageLoadRef = useRef(Date.now()) // session cutoff (sync init)
   const signalAlertedRef = useRef<Set<string>>(new Set()) // already toasted ids
   const fetchSignals = useCallback(async () => {
@@ -575,6 +589,7 @@ export default function Home() {
         retries: 1,
         timeoutMs: 15_000,
       })
+      if (!pageAliveRef.current) return
       const rows = Array.isArray(data.signals) ? data.signals : []
       setSignals(rows)
       // seen-baseline (audit 2-c/H1): advancing it INSIDE the fetch — in the
@@ -632,7 +647,7 @@ export default function Home() {
       // silent: the feed poll must never spam errors
     } finally {
       signalFetchingRef.current = false
-      setSignalsLoading(false)
+      if (pageAliveRef.current) setSignalsLoading(false)
     }
   }, [toast])
 
@@ -838,12 +853,18 @@ export default function Home() {
         retries: 1,
         timeoutMs: 15_000,
       })
-      if (changeSeqRef.current === seqAtStart) setDirty(false)
+      if (changeSeqRef.current === seqAtStart) {
+        setDirty(false)
+        autoSaveBlockedSeqRef.current = -1
+      }
       // auto-save fires on every debounce tick — the success toast is only for
       // an explicit Save click; the error toast shows in BOTH modes
       if (!opts?.silent) toast({ title: 'Настройки сохранены', description: 'Параметры записаны в БД и защищённый бэкап' })
     } catch {
-      // dirty stays true — the next tweak (or a Save click) retries the save
+      // dirty stays true — the next tweak (or a Save click) retries the save.
+      // Блокируем авто-повтор ДО новой правки: иначе эффект ниже перевзводил
+      // таймер после каждого failed PUT (saving false) → бесконечный цикл.
+      autoSaveBlockedSeqRef.current = seqAtStart
       toast({ title: 'Не удалось сохранить', description: 'Повторим при следующей правке параметров', variant: 'destructive' })
     } finally {
       savingInFlightRef.current = false
@@ -862,6 +883,8 @@ export default function Home() {
     // false and this effect re-runs, saving the LATEST values (an edit made
     // during the request is no longer dropped, consilium 2-c #1)
     if (saving) return
+    // ошибка сохранения на этой же версии правок — не повторяем автоматически
+    if (autoSaveBlockedSeqRef.current === changeSeqRef.current) return
     const t = setTimeout(() => void onSave({ silent: true }), 1200)
     return () => clearTimeout(t)
   }, [dirty, params, ui, booted, saving, onSave])

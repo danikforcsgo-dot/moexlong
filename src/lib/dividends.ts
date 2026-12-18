@@ -242,12 +242,30 @@ async function fetchLiveFeed(ticker: string, symbolId: string): Promise<Dividend
   // «перейти на Т-Банк для declaredDate/paymentDate вместо seed-обогащения»);
   // seed остаётся последним фолбэком, когда Т-Банк события не содержит.
   try {
-    const [past, future] = await Promise.all([fetchFinamDividendsPast(ticker), fetchFinamDividendsFuture(ticker)])
+    // allSettled: сбой одного эндпоинта (future менее стабилен) не должен
+    // выбрасывать успешную историю past — деградируем только недостающую часть
+    const [pastRes, futureRes] = await Promise.allSettled([
+      fetchFinamDividendsPast(ticker),
+      fetchFinamDividendsFuture(ticker),
+    ])
+    if (pastRes.status === 'rejected') {
+      console.warn('[dividends finam past]', pastRes.reason instanceof Error ? pastRes.reason.message : String(pastRes.reason))
+    }
+    if (futureRes.status === 'rejected') {
+      console.warn('[dividends finam future]', futureRes.reason instanceof Error ? futureRes.reason.message : String(futureRes.reason))
+    }
+    const past = pastRes.status === 'fulfilled' ? pastRes.value : []
+    const future = futureRes.status === 'fulfilled' ? futureRes.value : []
     // дедуп по дате реестра: объявленная выплата после закрытия реестра
     // уезжает из future в past — не должно задваиваться
     const byRecord = new Map<string, FinamDividendRow>()
     for (const d of [...past, ...future]) byRecord.set(d.recordDate, d)
     const raw = [...byRecord.values()]
+    // один из источников упал и итог пуст — это НЕ «не платит», а неполные
+    // данные: уходим в резервный T-Bank/seed вместо ложного пустого ответа
+    if (raw.length === 0 && (pastRes.status === 'rejected' || futureRes.status === 'rejected')) {
+      throw (pastRes.status === 'rejected' ? pastRes.reason : (futureRes as PromiseRejectedResult).reason)
+    }
     if (raw.length > 0) {
       // ЖИВОЙ Т-Банк: даты объявления/выплаты + доходность. Лучше носителя
       // (до этого из офлайн-снимка). Best-effort: недоступен — падаем в seed.

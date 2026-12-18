@@ -1023,7 +1023,7 @@ function MriCard({ mri }: { mri: MlMri | null | undefined }) {
           : 'text-zinc-200'
   const verdict =
     m === null
-      ? 'не хватает баров (нужно ≥ 104)'
+      ? 'не хватает баров (нужно ≥ 245 баров истории: модель учится без окон, перекрывающих прогноз)'
       : !informative
         ? `модель не отличает реальное от случайного (out-of-sample ${acc != null ? Math.round(acc * 100) : '—'}% ≈ монета) — шкала M неинформативна`
         : m >= 1.5
@@ -1047,7 +1047,7 @@ function MriCard({ mri }: { mri: MlMri | null | undefined }) {
         <span className="text-[10px] text-zinc-400 leading-snug">{verdict}</span>
       </div>
       {acc != null && Number.isFinite(acc) && (
-        <div className="text-[9px] text-zinc-600" title="Out-of-sample точность модели (2-fold CV по окнам) — способность отличать реальные окна от случайных. ≈50% означает «не отличает»">
+        <div className="text-[9px] text-zinc-600" title="Out-of-sample точность (holdout по времени с эмбарго 16 пар ≈ 64 бара) — способность отличать реальные окна от случайных. ≈50% означает «не отличает»">
           точность out-of-sample: {Math.round(acc * 100)}% (монета 50%)
         </div>
       )}
@@ -1189,6 +1189,12 @@ export function MlTab({ symbolId, interval }: MlTabProps) {
         <div className="space-y-2.5 pb-3">
           {pending && data === null && <MlSkeleton />}
 
+          {pending && data !== null && (
+            <div className="text-[10px] text-zinc-500 px-0.5" role="status">
+              Обновление данных ML…
+            </div>
+          )}
+
           {!pending && error !== null && data === null && (
             <div className="rounded-lg border border-rose-500/30 bg-rose-500/5 p-2.5 space-y-2" role="alert">
               <div className="text-[11px] font-medium text-rose-300">Не удалось загрузить данные ML</div>
@@ -1206,7 +1212,7 @@ export function MlTab({ symbolId, interval }: MlTabProps) {
             </div>
           )}
 
-          {!pending && error !== null && data !== null && (
+          {error !== null && data !== null && (
             <div
               className="rounded-md border border-amber-500/30 bg-amber-500/5 px-2 py-1.5 text-[10px] text-amber-200/90"
               role="alert"
@@ -1215,7 +1221,7 @@ export function MlTab({ symbolId, interval }: MlTabProps) {
             </div>
           )}
 
-          {!pending && data !== null && (
+          {data !== null && (
             <>
               <ForecastCard brain={data.brain} />
               <RecordCard brain={data.brain} />

@@ -111,6 +111,7 @@ export function FinamUsageCard() {
   const requestReport = async () => {
     setReportBusy(true)
     setReportError(null)
+    let reportId = ''
     try {
       const started = await fetchJsonSafe<{ reportId: string; days: number }>('/api/finam-report', {
         method: 'POST',
@@ -119,37 +120,62 @@ export function FinamUsageCard() {
         timeoutMs: 20_000,
         retries: 0,
       })
-      // поллинг статуса: раз в 4 с, максимум ~90 с, потом честная остановка
-      let attempts = 0
-      if (pollRef.current) clearInterval(pollRef.current)
-      pollRef.current = setInterval(async () => {
-        attempts += 1
-        try {
-          const st = await fetchJsonSafe<{ info: ReportInfo }>(
-            `/api/finam-report?id=${encodeURIComponent(started.reportId)}`,
-            { timeoutMs: 12_000, retries: 0 },
-          )
-          if (alive.current) setReport(st.info)
-          if (st.info.status === 'SUCCESS' || st.info.status === 'ERROR' || attempts >= 22) {
-            if (pollRef.current) clearInterval(pollRef.current)
-            pollRef.current = null
-          }
-        } catch {
-          // статус не ответили — подождём следующий тик; лимит попыток всё равно сработает
-        }
-      }, 4_000)
+      reportId = started.reportId
     } catch (e) {
       if (alive.current) {
         setReportError(e instanceof Error ? e.message : String(e))
         setReport(null)
+        setReportBusy(false)
       }
-    } finally {
-      if (alive.current) setReportBusy(false)
+      return
     }
+    // после await компонент мог размонтироваться — не создаём интервал-сироту
+    // (cleanup уже прошёл, и этот setInterval жил бы вечно)
+    if (!alive.current) return
+    setReportBusy(false)
+    // поллинг статуса: раз в 4 с, максимум 22 попытки (~88 с), потом честная
+    // остановка — в том числе при сетевых ошибках (раньше лимит проверялся
+    // только в try, и при 502/сети интервал опрашивал сервер бесконечно)
+    let attempts = 0
+    let inFlight = false
+    const stopPoll = (): void => {
+      if (pollRef.current) clearInterval(pollRef.current)
+      pollRef.current = null
+    }
+    if (pollRef.current) clearInterval(pollRef.current)
+    pollRef.current = setInterval(async () => {
+      if (inFlight) return
+      attempts += 1
+      if (attempts > 22) {
+        stopPoll()
+        return
+      }
+      inFlight = true
+      try {
+        const st = await fetchJsonSafe<{ info: ReportInfo }>(
+          `/api/finam-report?id=${encodeURIComponent(reportId)}`,
+          { timeoutMs: 12_000, retries: 0 },
+        )
+        if (!alive.current) {
+          stopPoll()
+          return
+        }
+        setReport(st.info)
+        if (st.info.status === 'SUCCESS' || st.info.status === 'ERROR' || attempts >= 22) stopPoll()
+      } catch {
+        // сетевой сбой/502: лимит попыток всё равно останавливает опрос
+        if (attempts >= 22) stopPoll()
+      } finally {
+        inFlight = false
+      }
+    }, 4_000)
   }
 
   const quotas = data?.quotas ?? []
   const session = data?.session ?? null
+  // ссылка отчёта приходит от провайдера: разрешаем только https (никаких
+  // javascript:/относительных путей в href)
+  const safeReportUrl = report && report.status === 'SUCCESS' && /^https:\/\//i.test(report.url) ? report.url : null
 
   return (
     <div>
@@ -197,7 +223,7 @@ export function FinamUsageCard() {
             <div>
               Токен сессии до{' '}
               <span className="text-zinc-200">
-                {session.expiresAt ? new Date(session.expiresAt).toLocaleTimeString('ru-RU', { hour12: false }) : '—'}
+                {session.expiresAt ? new Date(session.expiresAt).toLocaleTimeString('ru-RU', { hour12: false, timeZone: 'Europe/Moscow' }) : '—'}
               </span>
               {session.readonly && <span className="ml-1 text-zinc-500">(read-only)</span>}
               {' · '}счетов в токене: <span className="text-zinc-200">{session.accountIds.length}</span>
@@ -249,11 +275,11 @@ export function FinamUsageCard() {
           {report && (
             <div className="mt-1 text-[10px] text-zinc-400">
               Отчёт {report.reportId.slice(0, 12)}… — {STATUS_RU[report.status]}
-              {report.status === 'SUCCESS' && report.url && (
+              {safeReportUrl && (
                 <>
                   {' · '}
                   <a
-                    href={report.url}
+                    href={safeReportUrl}
                     target="_blank"
                     rel="noreferrer noopener"
                     className="text-teal-300 hover:text-teal-200 underline underline-offset-2"

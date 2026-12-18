@@ -27,9 +27,9 @@ import {
   type InvestDataset,
   type InvestParams,
   type InvestSeries,
-} from '/home/z/my-project/moexlong/src/lib/invest/portfolio'
-import { buildInvestDataset, sanitizeDividend, type SplitRow } from '/home/z/my-project/moexlong/src/lib/invest/history'
-import type { Bar } from '/home/z/my-project/moexlong/src/lib/types'
+} from '../src/lib/invest/portfolio'
+import { buildInvestDataset, sanitizeDividend, type SplitRow } from '../src/lib/invest/history'
+import type { Bar } from '../src/lib/types'
 
 let pass = 0
 let fail = 0
@@ -216,8 +216,9 @@ const P = (patch: Partial<InvestParams> = {}): InvestParams => ({ ...DEFAULT_INV
   const t = r2.trades[0]
   if (t) {
     const comm = DEFAULT_INVEST_PARAMS.commBps / 10_000
-    const pnlRe = t.qty * 130 * (1 - comm) - t.qty * t.avgEntry
-    ok(Math.abs(pnlRe - t.pnl) < 1, 'pnl сводится', `${pnlRe} vs ${t.pnl}`)
+    // PnL обязан вычитать комиссии ОБЕИХ сторон (вход/доливки + выход)
+    const pnlRe = t.qty * 130 * (1 - comm) - t.qty * t.avgEntry * (1 + comm)
+    ok(Math.abs(pnlRe - t.pnl) < 1, 'pnl сводится (с комиссиями входа и выхода)', `${pnlRe} vs ${t.pnl}`)
   }
 }
 

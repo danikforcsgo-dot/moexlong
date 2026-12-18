@@ -321,16 +321,47 @@ export interface EngineRunResult {
 }
 
 export function runEngine({ bars, params, priceStep, forming = null, markerHistory = 300, eventCap }: RunEngineOptions): EngineRunResult {
-  // Санитайзер входа: один нечисловой бар отравляет ATR/POC (см. аудит 2-b)
-  bars = bars.filter(
-    (b) =>
-      [b.open, b.high, b.low, b.close, b.volume].every((v) => Number.isFinite(v)) &&
-      b.open > 0 &&
-      b.high > 0 &&
-      b.low > 0 &&
-      b.close > 0 &&
-      b.volume >= 0,
-  )
+  // Санитайзер входа (аудит 2-b): один нечисловой/битый бар отравляет
+  // ATR/POC. ИНДЕКСЫ СОХРАНЯЕМ: прежний bars.filter() удалял бар и сдвигал
+  // все последующие markers[].bar / dots / events / brokenLevels относительно
+  // candles — маркеры рисовались не на своих свечах. Битый бар заменяется
+  // плоским нулевым прокси по последней валидной цене (OHLC равны, объём 0).
+  const isGoodBar = (b: Bar): boolean =>
+    [b.open, b.high, b.low, b.close, b.volume].every((v) => Number.isFinite(v)) &&
+    b.open > 0 &&
+    b.high > 0 &&
+    b.low > 0 &&
+    b.close > 0 &&
+    b.volume >= 0 &&
+    b.high >= b.low &&
+    b.high >= Math.max(b.open, b.close) &&
+    b.low <= Math.min(b.open, b.close)
+  if (!bars.every(isGoodBar)) {
+    let fallbackClose = 0
+    for (const b of bars) {
+      if (isGoodBar(b)) {
+        fallbackClose = b.close
+        break
+      }
+    }
+    if (!(fallbackClose > 0)) fallbackClose = 1
+    let prevClose = fallbackClose
+    let prevTime = Number.isFinite(bars[0]?.time) ? bars[0].time : 0
+    const sanitized: Bar[] = new Array<Bar>(bars.length)
+    for (let i = 0; i < bars.length; i++) {
+      const b = bars[i]
+      if (isGoodBar(b)) {
+        sanitized[i] = b
+        prevClose = b.close
+        if (Number.isFinite(b.time)) prevTime = b.time
+      } else {
+        const t = Number.isFinite(b.time) ? b.time : prevTime
+        sanitized[i] = { time: t, open: prevClose, high: prevClose, low: prevClose, close: prevClose, volume: 0 }
+        prevTime = t
+      }
+    }
+    bars = sanitized
+  }
   const n = bars.length
   const events: EventOut[] = []
   const markers: MarkerOut[] = []

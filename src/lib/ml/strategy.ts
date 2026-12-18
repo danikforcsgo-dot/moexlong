@@ -609,6 +609,10 @@ export interface StratRow {
   wd: number
   // партия P2: R-исход сделки (тейк/стоп/вертикаль) для equity-кривой
   r: number | null
+  /** unix sec бара, на котором исход полностью определён (горизонт
+   *  STRATEGY_HORIZON торговых баров после сигнала). По нему работает purge
+   *  prequential-цикла: метка обучается только когда её барьер уже закрыт. */
+  resolveT?: number
 }
 
 /** Lite-проход prequential-обучения, в точности повторяющий схему основного
@@ -623,7 +627,6 @@ function prequentialLiteBrier(trimmed: number[], xsArr: (number[] | null)[], row
   let nRun = 2
   let brierSum = 0
   let scoredN = 0
-  const BAR_SEC = 86_400
   const pending: { i: number; y: number; resolveT: number }[] = []
   const trainPending = (rec: { i: number; y: number }): void => {
     laplaceSingle(s, xsArr[rec.i] as number[], rec.y, recencyWeight(nowSec, rows[rec.i].t))
@@ -631,9 +634,21 @@ function prequentialLiteBrier(trimmed: number[], xsArr: (number[] | null)[], row
     nRun += 1
     s.trained += 1
   }
+  // сколько pending-меток уже разрешено к моменту barT (без опоры на порядок
+  // вставки: у бумаг с пропусками resolveT может идти не монотонно)
+  const drainReady = (barT: number): void => {
+    for (;;) {
+      let ready = -1
+      for (let p = 0; p < pending.length; p++) {
+        if (pending[p].resolveT <= barT && (ready === -1 || pending[p].resolveT < pending[ready].resolveT)) ready = p
+      }
+      if (ready === -1) break
+      trainPending(pending.splice(ready, 1)[0])
+    }
+  }
   for (const i of trimmed) {
     const row = rows[i]
-    while (pending.length > 0 && pending[0].resolveT <= row.t) trainPending(pending.shift()!)
+    drainReady(row.t)
     const y = row.y
     if (y === null) continue
     const x = xsArr[i]
@@ -645,8 +660,12 @@ function prequentialLiteBrier(trimmed: number[], xsArr: (number[] | null)[], row
       scoredN += 1
       brierSum += (pDisp - y) * (pDisp - y)
     }
-    pending.push({ i, y, resolveT: row.t + STRATEGY_HORIZON * BAR_SEC })
+    // trading-day purge: метка разрешается временем бара +STRATEGY_HORIZON
+    // (для legacy-строк без resolveT — старый календарный фолбэк)
+    const resolveT = row.resolveT ?? row.t + STRATEGY_HORIZON * 86_400
+    pending.push({ i, y, resolveT })
   }
+  drainReady(Infinity)
   return scoredN > 0 ? brierSum / scoredN : null
 }
 
@@ -814,6 +833,12 @@ async function doStrategyRun(): Promise<StrategyRun> {
           const buyShareN = bp !== undefined ? clipF(2 * bp - 1, -1, 1) : 0
           const outcome = barrierOutcome(confirmed, idx, STRATEGY_HORIZON)
           const path = mfeMaeAt(confirmed, idx, STRATEGY_HORIZON)
+          // Бар, на котором исход полностью определён: STRATEGY_HORIZON
+          // ТОРГОВЫХ баров после сигнала (не 5 календарных дней — выходные
+          // растягивают горизонт, и purge по календарю обучал пятничную
+          // метку уже в среду, зная бары до пятницы следующей недели).
+          const resolveIdx = Math.min(idx + STRATEGY_HORIZON, confirmed.length - 1)
+          const resolveT = outcome.y !== null ? Math.floor(confirmed[resolveIdx].time / 1000) : undefined
           rows.push({
             t: det.barTimeSec,
             x16: core.x,
@@ -830,6 +855,7 @@ async function doStrategyRun(): Promise<StrategyRun> {
             barsBar: path ? path.barsToBarrier : null,
             wd: mskWeekday(det.barTimeSec * 1000),
             r: outcome.r,
+            resolveT,
           })
         }
       } catch {
@@ -955,7 +981,10 @@ async function doStrategyRun(): Promise<StrategyRun> {
   // вселенной идут с разницей 0–2 дня) — Brier/accuracy были завышены.
   // Теперь строка обучается только когда её исход известен к моменту прогноза
   // текущей строки — тот же принцип, что KNN_PURGE_SEC у kNN-библиотеки.
-  const BAR_SEC = 86_400 // строки собираются только с '1D' (см. сборку rows)
+  // trading-day purge: метка строки разрешается на баре +STRATEGY_HORIZON
+  // ТОРГОВЫХ баров (resolveT — время этого бара из confirmed). Календарные
+  // 5·86400с ошибались на выходных: пятничный сигнал обучался в среду, хотя
+  // его барьер использует бары до пятницы следующей недели (look-ahead).
   const pending: { i: number; y: number; resolveT: number }[] = []
   const trainPending = (rec: { i: number; y: number }): void => {
     laplaceSingle(s, xs[rec.i] as number[], rec.y, recencyWeight(nowSec, rows[rec.i].t))
@@ -963,13 +992,20 @@ async function doStrategyRun(): Promise<StrategyRun> {
     nRun += 1
     s.trained += 1
   }
+  const drainReady = (barT: number): void => {
+    for (;;) {
+      let ready = -1
+      for (let p = 0; p < pending.length; p++) {
+        if (pending[p].resolveT <= barT && (ready === -1 || pending[p].resolveT < pending[ready].resolveT)) ready = p
+      }
+      if (ready === -1) break
+      trainPending(pending.splice(ready, 1)[0])
+    }
+  }
   for (const i of trimmed) {
     const row = rows[i]
     // сперва дотренировать строки, чьи метки разрешены к моменту текущей
-    // (pending отсортирован по resolveT: trimmed отсортирован по t)
-    while (pending.length > 0 && pending[0].resolveT <= row.t) {
-      trainPending(pending.shift()!)
-    }
+    drainReady(row.t)
     const y = row.y
     if (y === null) continue
     const x = xs[i] as number[]
@@ -991,11 +1027,12 @@ async function doStrategyRun(): Promise<StrategyRun> {
       bucket.pMean += (pDisp - bucket.pMean) / bucket.n
     }
     pDispOfResolved.set(i, pDisp)
-    pending.push({ i, y, resolveT: row.t + STRATEGY_HORIZON * BAR_SEC })
+    const resolveT = row.resolveT ?? row.t + STRATEGY_HORIZON * 86_400
+    pending.push({ i, y, resolveT })
   }
   // финал: к концу окна исходы всех строк известны — дотренировать остаток
   // (итоговая модель та же, что жила бы в реальном времени на этой истории)
-  while (pending.length > 0) trainPending(pending.shift()!)
+  drainReady(Infinity)
 
   // --- kNN-библиотека + потолок дистанции ---
   const libIdx = resolvedIdx
@@ -1111,6 +1148,9 @@ async function doStrategyRun(): Promise<StrategyRun> {
   const perSymbolAbstain = new Map<string, boolean>()
   const perSymbolAgree = new Map<string, boolean | null>()
   for (const sig of signals) {
+    // только СВЕЖИЕ (неразрешённые) сигналы: историческая prequential-оценка
+    // уже закрытой сделки не должна показываться как P(win) свежего MEGA_UP
+    if (sig.resolved) continue
     if (!perSymbolProb.has(sig.symbolId)) {
       perSymbolProb.set(sig.symbolId, sig.abstain || !Number.isFinite(sig.prob ?? NaN) ? null : sig.prob)
       perSymbolAbstain.set(sig.symbolId, sig.abstain)

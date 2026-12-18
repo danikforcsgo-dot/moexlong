@@ -28,7 +28,8 @@ export interface StoredSettings {
 //   2. <project>/.secrets/app-settings.json (portable default).
 // A legacy sandbox file (if present) is migrated to the new location ONCE,
 // so the trader's snapshot survives this path change without manual steps.
-const LEGACY_SANDBOX_BACKUP = '/home/z/.secrets/app-settings.json'
+// legacy sandbox path — только POSIX (на Windows '/home/z/...' = C:\home\z\...)
+const LEGACY_SANDBOX_BACKUP = process.platform === 'win32' ? '' : '/home/z/.secrets/app-settings.json'
 
 const SETTINGS_BACKUP = process.env.SETTINGS_BACKUP_FILE?.trim()
   ? path.resolve(process.cwd(), process.env.SETTINGS_BACKUP_FILE.trim())
@@ -36,7 +37,7 @@ const SETTINGS_BACKUP = process.env.SETTINGS_BACKUP_FILE?.trim()
 
 // one-time legacy migration: old durable location → new portable one
 try {
-  if (!fs.existsSync(SETTINGS_BACKUP) && fs.existsSync(LEGACY_SANDBOX_BACKUP)) {
+  if (LEGACY_SANDBOX_BACKUP && !fs.existsSync(SETTINGS_BACKUP) && fs.existsSync(LEGACY_SANDBOX_BACKUP)) {
     fs.mkdirSync(path.dirname(SETTINGS_BACKUP), { recursive: true })
     fs.copyFileSync(LEGACY_SANDBOX_BACKUP, SETTINGS_BACKUP)
     console.log(`[settings] legacy backup migrated: ${LEGACY_SANDBOX_BACKUP} → ${SETTINGS_BACKUP}`)
@@ -80,6 +81,7 @@ function readBackup(): SettingsBackup | null {
 // warn-once flag (consilium 3-b #8): a permanently broken backup path would
 // otherwise print a warning on EVERY save — one line per process is enough.
 let backupWarned = false
+let backupWriteSeq = 0
 
 function writeBackup(engine: EngineParams, ui: UiPrefs, savedAt = Date.now()): void {
   try {
@@ -87,8 +89,10 @@ function writeBackup(engine: EngineParams, ui: UiPrefs, savedAt = Date.now()): v
     // the .secrets dir may not exist on a fresh machine (path is now
     // operator-configurable) — create it before the atomic replace
     fs.mkdirSync(path.dirname(SETTINGS_BACKUP), { recursive: true })
-    // atomic replace: tmp file + rename, so a mid-write kill never truncates
-    const tmp = `${SETTINGS_BACKUP}.tmp`
+    // atomic replace: tmp file + rename, so a mid-write kill never truncates;
+    // unique tmp name (pid+counter) — fixed `${backup}.tmp` raced between
+    // concurrent saves/processes and could publish a half-written mix
+    const tmp = `${SETTINGS_BACKUP}.${process.pid}.${++backupWriteSeq}.tmp`
     fs.writeFileSync(tmp, JSON.stringify(payload), { mode: 0o600 })
     fs.renameSync(tmp, SETTINGS_BACKUP)
   } catch (e) {
@@ -219,14 +223,17 @@ export async function loadSettings(): Promise<StoredSettings> {
     row = await db.appSettings.findUnique({ where: { id: 'default' } })
   }
   if (!row) {
-    await db.appSettings.create({
-      data: {
+    // upsert вместо create: два параллельных первых чтения (GET settings +
+    // анализ/скан) гоняли create по unique id → P2002 → 500
+    row = await db.appSettings.upsert({
+      where: { id: 'default' },
+      create: {
         id: 'default',
         engine: JSON.stringify(DEFAULT_PARAMS),
         ui: JSON.stringify(DEFAULT_UI),
       },
+      update: {},
     })
-    return { engine: { ...DEFAULT_PARAMS }, ui: { ...DEFAULT_UI } }
   }
   try {
     const raw = JSON.parse(row.engine) as Record<string, unknown>
@@ -275,22 +282,39 @@ export async function saveSettings(engineRaw: unknown, uiRaw: unknown): Promise<
   return { engine, ui }
 }
 
+// Метка в AppSettings (id 'watchlist-seeded', не пересекается с 'default'):
+// сид watchlist выполняется РОВНО один раз за жизнь БД. Прежняя проверка
+// count()===0 заново засевала все 41 бумагу после того, как пользователь
+// осознанно снял последнюю звезду.
+const WATCHLIST_SEEDED_ID = 'watchlist-seeded'
+
 export async function ensureWatchlistDefaults(): Promise<void> {
-  const count = await db.watchItem.count()
-  if (count === 0) {
-    // Fresh database → seed the watchlist with the whole MOEX universe (41
-    // TQBR names): the user pasted the board list explicitly and the scanner
-    // screens the watchlist, so an empty list would render the scanner dead
-    // on arrival. Users can unstar any ticker afterwards (stored per-row).
-    try {
-      await db.watchItem.createMany({
-        data: allSymbols().map((s) => ({ symbolId: s.symbolId, note: 'default' })),
-      })
-    } catch {
-      // boot seeding (instrumentation) and a GET /api/symbols or /api/watchlist
-      // request can race the same empty table: the loser hits the unique
-      // constraint (P2002) — the list is already seeded by the winner, which IS
-      // the desired state (consilium 2-d #6; the loser used to 500)
+  try {
+    const seeded = await db.appSettings.findUnique({ where: { id: WATCHLIST_SEEDED_ID }, select: { id: true } })
+    if (seeded) return
+    const count = await db.watchItem.count()
+    if (count === 0) {
+      // Fresh database → seed the watchlist with the whole MOEX universe (41
+      // TQBR names): the user pasted the board list explicitly and the scanner
+      // screens the watchlist, so an empty list would render the scanner dead
+      // on arrival. Users can unstar any ticker afterwards (stored per-row).
+      try {
+        await db.watchItem.createMany({
+          data: allSymbols().map((s) => ({ symbolId: s.symbolId, note: 'default' })),
+        })
+      } catch {
+        // boot seeding (instrumentation) and a GET /api/symbols or /api/watchlist
+        // request can race the same empty table: the loser hits the unique
+        // constraint (P2002) — the list is already seeded by the winner, which IS
+        // the desired state (consilium 2-d #6; the loser used to 500)
+      }
     }
+    await db.appSettings.upsert({
+      where: { id: WATCHLIST_SEEDED_ID },
+      create: { id: WATCHLIST_SEEDED_ID, engine: '{}', ui: '{}' },
+      update: {},
+    })
+  } catch {
+    // DB недоступна — следующий запрос/бут повторит; список не критичен
   }
 }

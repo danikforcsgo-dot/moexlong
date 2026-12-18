@@ -13,15 +13,15 @@
 //      из /api/ml (18 признаков, сортировка, конечность).
 // Скрипт ничего не пишет в БД и не вызывает мутирующие операции (только
 // POST /api/scan и /api/ml — штатные маршруты терминала, кэш/обучение в памяти).
-import { db } from '/home/z/my-project/moexlong/src/lib/db'
-import { splitConfirmedBars } from '/home/z/my-project/moexlong/src/lib/data'
-import { corrOfReturns, compositeRank } from '/home/z/my-project/moexlong/src/lib/flow-structure'
-import { computePfi, STRATEGY_FEATURE_NAMES } from '/home/z/my-project/moexlong/src/lib/ml/strategy'
-import type { StratRow, PfiRow } from '/home/z/my-project/moexlong/src/lib/ml/strategy'
-import { allSymbols } from '/home/z/my-project/moexlong/src/lib/universes'
-import type { Bar } from '/home/z/my-project/moexlong/src/lib/types'
+import { db } from '../src/lib/db'
+import { splitConfirmedBars } from '../src/lib/data'
+import { corrOfReturns, compositeRank } from '../src/lib/flow-structure'
+import { computePfi, STRATEGY_FEATURE_NAMES } from '../src/lib/ml/strategy'
+import type { StratRow, PfiRow } from '../src/lib/ml/strategy'
+import { allSymbols } from '../src/lib/universes'
+import type { Bar } from '../src/lib/types'
 
-const BASE = 'http://localhost:3000'
+const BASE = process.env.API_BASE ?? 'http://localhost:3000'
 
 let passCount = 0
 let failCount = 0

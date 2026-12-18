@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { fetchMoexQuotes, fetchMoexQuoteSingle } from '@/lib/market'
 import { deriveQuoteFromCandles } from '@/lib/data'
+import { findSymbol } from '@/lib/universes'
 import { readRateLimit } from '@/lib/server/api-guard'
 
 export const dynamic = 'force-dynamic'
@@ -20,12 +21,18 @@ export async function GET(req: NextRequest) {
   // гонять её без ограничений
   const limited = readRateLimit(req)
   if (limited) return limited
-  const secid = req.nextUrl.searchParams.get('secid')
+  const secidRaw = req.nextUrl.searchParams.get('secid')
+  // нормализуем один раз и валидируем по вселенной ДО любых веток (фолбэк
+  // раньше принимал произвольную строку в Finam/singleCache/derived-свечи)
+  const secid = secidRaw != null ? secidRaw.trim().toUpperCase() : ''
+  if (secid && !findSymbol(`moex:${secid}`)) {
+    return NextResponse.json({ error: `Unknown symbol ${secid}` }, { status: 400 })
+  }
   try {
     const { map, stale, ageMs, error, source } = await fetchMoexQuotes()
     const base = { ts: Date.now(), stale, ageMs, ...(source ? { source } : {}), ...(error ? { error } : {}) }
     if (secid) {
-      const q = map.get(secid.toUpperCase()) ?? null
+      const q = map.get(secid) ?? null
       return NextResponse.json({ ...base, quote: q && (q.last != null || q.prev != null) ? q : null })
     }
     const quotes = [...map.values()].filter((q) => q.last != null || q.prev != null)
@@ -45,7 +52,7 @@ export async function GET(req: NextRequest) {
         // fall through to the derived layer below
       }
       // final real-data layer: recompute from cached REAL candles in SQLite
-      const derived = await deriveQuoteFromCandles(`moex:${secid.trim().toUpperCase()}`).catch(() => null)
+      const derived = await deriveQuoteFromCandles(`moex:${secid}`).catch(() => null)
       if (derived && derived.last != null) {
         return NextResponse.json({ ts: Date.now(), stale: true, ageMs: null, source: 'candles-derived', quote: derived })
       }

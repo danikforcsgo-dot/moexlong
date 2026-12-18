@@ -446,7 +446,11 @@ export function simulatePortfolio(dataset: InvestDataset, params: InvestParams):
     const exitComm = exitNotional * commRate
     cash += exitNotional - exitComm
     totalCommissions += exitComm
-    const pnl = exitNotional - exitComm + p.dividends - p.invested
+    // PnL сделки = выход − комиссия выхода + дивиденды − вложенное − комиссии
+    // входа/доливок; прежняя формула не вычитала p.commissions (вход), и
+    // убыточные сделки после комиссий попадали в wins/PF/CSV как прибыльные
+    const pnl = exitNotional - exitComm + p.dividends - p.invested - p.commissions
+    const costBasis = p.invested + p.commissions
     const avgImprovePct = p.adds > 0 ? ((p.firstEntry - p.avgEntry) / p.firstEntry) * 100 : 0
     trades.push({
       symbolId: p.symbolId,
@@ -462,7 +466,7 @@ export function simulatePortfolio(dataset: InvestDataset, params: InvestParams):
       exitPrice: round4(exitPrice),
       exitReason: reason,
       pnl: round2(pnl),
-      pnlPct: round2(p.invested > 0 ? (pnl / p.invested) * 100 : 0),
+      pnlPct: round2(costBasis > 0 ? (pnl / costBasis) * 100 : 0),
       dividends: round2(p.dividends),
       commissions: round2(p.commissions + exitComm),
       holdBars: p.bars,
@@ -683,7 +687,9 @@ export function simulatePortfolio(dataset: InvestDataset, params: InvestParams):
     let curLast = params.capital
     let prevLast = params.capital
     for (let i = 0; i < equity.length; i++) {
-      const d = new Date(equity[i].t)
+      // bar.time = 00:00 МСК = 21:00 UTC предыдущего дня: сдвиг +3ч даёт
+      // календарный месяц МСК (иначе 1-е число месяца уезжало в предыдущий)
+      const d = new Date(equity[i].t + 3 * 3600 * 1000)
       const key = `${d.getUTCFullYear()}-${d.getUTCMonth()}`
       if (key !== curKey) {
         if (curKey) monthly.push(parseCell(curKey, curLast, prevLast))
@@ -703,9 +709,13 @@ export function simulatePortfolio(dataset: InvestDataset, params: InvestParams):
   let maxDrawdownPct = 0
   for (const d of drawdown) maxDrawdownPct = Math.min(maxDrawdownPct, d.d)
   const sharpe = meanStd(dailyReturns)
-  const downside = dailyReturns.filter((r) => r < 0)
+  // Sortino: downside deviation = sqrt(mean(min(r,0)²)) по ВСЕМ дням (нулевые
+  // и положительные дни входят нулями), а не среднее только по отрицательным —
+  // прежняя формула выбрасывала «хорошие» дни из знаменателя и завышала Sortino
+  const downsideSq = dailyReturns.reduce((s, r) => s + (r < 0 ? r * r : 0), 0)
+  const downsideDev = dailyReturns.length > 1 ? Math.sqrt(downsideSq / dailyReturns.length) : 0
   const sortino =
-    downside.length > 1 ? (avg(dailyReturns) / Math.sqrt(avg(downside.map((r) => r * r)))) * Math.sqrt(252) : null
+    dailyReturns.length > 1 && downsideDev > 0 ? (avg(dailyReturns) / downsideDev) * Math.sqrt(252) : null
   const wins = trades.filter((t) => t.pnl > 0)
   const losses = trades.filter((t) => t.pnl <= 0)
   const grossWin = wins.reduce((a, t) => a + t.pnl, 0)

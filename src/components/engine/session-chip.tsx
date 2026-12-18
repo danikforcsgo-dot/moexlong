@@ -53,6 +53,8 @@ const listeners = new Set<() => void>()
 function subscribe(onStoreChange: () => void): () => void {
   listeners.add(onStoreChange)
   if (timer == null) {
+    // при новом монтировании не показываем время прошлого маунта до 30с
+    cachedNow = Date.now()
     timer = setInterval(() => {
       cachedNow = Date.now()
       for (const l of listeners) l()
@@ -63,6 +65,7 @@ function subscribe(onStoreChange: () => void): () => void {
     if (listeners.size === 0 && timer != null) {
       clearInterval(timer)
       timer = null
+      cachedNow = null
     }
   }
 }

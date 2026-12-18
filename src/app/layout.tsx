@@ -11,7 +11,7 @@ import { Toaster } from "@/components/ui/toaster";
 export const metadata: Metadata = {
   title: "4C Engine Web · MOEX — уровни, профиль объёма, сканер",
   description:
-    "Терминал для московской биржи: реальные данные Т-Банк Invest API, уровни поддержки/сопротивления по профилю объёма, свипы, климаксы объёма, магнитные цели и сканер watchlist.",
+    "Терминал для московской биржи: реальные рыночные данные (Finam Trade API / Т-Банк Invest API), уровни поддержки/сопротивления по профилю объёма, свипы, климаксы объёма, магнитные цели и сканер watchlist.",
   keywords: ["MOEX", "Московская биржа", "акции", "уровни", "volume profile", "POC", "скринер", "trading"],
   authors: [{ name: "4C Engine Web" }],
   icons: {
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "4C Engine Web · MOEX",
-    description: "Профильно-пивотные уровни S/R и сканер для акций Московской биржи на реальных данных биржи (Т-Банк API)",
+    description: "Профильно-пивотные уровни S/R и сканер для акций Московской биржи на реальных данных биржи (Finam Trade API / Т-Банк Invest API)",
     type: "website",
   },
 };

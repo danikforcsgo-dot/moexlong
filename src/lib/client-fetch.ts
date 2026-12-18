@@ -27,7 +27,22 @@ export class ApiError extends Error {
   }
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const sleep = (ms: number, signal?: AbortSignal | null) =>
+  new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'))
+      return
+    }
+    const onAbort = () => {
+      clearTimeout(t)
+      reject(new DOMException('Aborted', 'AbortError'))
+    }
+    const t = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
 
 function statusHint(status: number): string {
   switch (status) {
@@ -135,7 +150,10 @@ export async function fetchJsonSafe<T = unknown>(url: string, opts: SafeJsonOpti
       }
       const retryable = lastErr instanceof ApiError ? lastErr.retryable : isNetworkError(lastErr)
       if (attempt > retries || !retryable) break
-      await sleep(retryDelayMs * attempt)
+      // пауза перед повтором прерывается внешним abort (смена тикера/вкладки
+      // не должна ждать 0.9–2.7с и блокировать single-flight следующего запроса)
+      if (external?.aborted) throw new DOMException('Aborted', 'AbortError')
+      await sleep(retryDelayMs * attempt, external)
     } finally {
       if (timer) clearTimeout(timer)
       external?.removeEventListener('abort', onAbort)

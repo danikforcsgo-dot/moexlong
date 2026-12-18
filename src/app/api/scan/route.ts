@@ -4,7 +4,7 @@ import { runEngineCached } from '@/lib/engine-memo'
 import { findSymbol } from '@/lib/universes'
 import { fetchMoexQuotes, MoexQuote, isMoexInterval, MoexInterval } from '@/lib/market'
 import { loadSettings } from '@/lib/server/settings'
-import { mutatingGuardWithLimit } from '@/lib/server/api-guard'
+import { mutatingGuardWithLimit, readJsonBody } from '@/lib/server/api-guard'
 import { sanitizeParams } from '@/lib/params'
 import { ensureStrategyModel } from '@/lib/ml/strategy'
 import { breadthThrust, betaOfReturns, corrOfReturns, compositeRank, liquidityPerPctMove, ulcerState, vixPctRankTail, marketSmt, MarketSmtPoint } from '@/lib/flow-structure'
@@ -88,7 +88,11 @@ export async function POST(req: NextRequest) {
   const guarded = mutatingGuardWithLimit(req, 'scan', 6)
   if (guarded) return guarded
   try {
-    const body = (await req.json().catch(() => ({}))) as { symbolIds?: string[]; interval?: string; params?: unknown; force?: boolean }
+    const parsedBody = await readJsonBody(req)
+    if (!parsedBody.ok) {
+      return NextResponse.json({ error: 'Некорректный JSON: ожидался объект' }, { status: 400 })
+    }
+    const body = parsedBody.body as { symbolIds?: string[]; interval?: string; params?: unknown; force?: boolean }
     // force:true (ручная кнопка Scan) обходит TTL-кэш: трейдер всегда может
     // получить свежий прогон по требованию. Ключ кэша/ин-флайта — всё тело,
     // поэтому force-запрос и обычный не смешиваются.
@@ -169,7 +173,13 @@ function smaAbove(closes: number[], len: number): boolean | null {
 
 async function doScan(body: { symbolIds?: string[]; interval?: string; params?: unknown }): Promise<ScanResult> {
   const stored = await loadSettings()
-    const scanParams = body.params ? sanitizeParams(body.params) : stored.engine
+  // пустой объект params — «не задано» (используем сохранённые настройки)
+  const hasParams =
+    body.params != null &&
+    typeof body.params === 'object' &&
+    !Array.isArray(body.params) &&
+    Object.keys(body.params as object).length > 0
+  const scanParams = hasParams ? sanitizeParams(body.params) : stored.engine
     let ids = body.symbolIds ?? []
     if (ids.length === 0) {
       const watch = await db.watchItem.findMany({ orderBy: { createdAt: 'asc' } })

@@ -22,8 +22,9 @@ MOEX ISS удалён из проекта (директива 2026-12-13).
 bun install
 
 # 2. окружение
-cp .env.example .env
-#   — укажите DATABASE_URL (абсолютный путь надёжнее) и TINKOFF_TOKEN
+cp env.example .env
+#   — укажите DATABASE_URL (абсолютный путь надёжнее) и ключи провайдеров:
+#     FINAM_API_KEY (первичный) и/или TINKOFF_TOKEN (резерв)
 
 # 3. схема БД
 bun run db:push
@@ -35,8 +36,8 @@ bun run dev
 Продакшен-сборка (кроссплатформенно, Windows включительно):
 
 ```bash
-bun run build   # next build + копирование static/public в standalone
-bun run start   # node scripts/start-prod.mjs (NODE_ENV=production)
+bun run build   # next build + копирование static/public в standalone (с чисткой .env/.secrets/БД из артефакта)
+bun run start   # node scripts/start-prod.mjs (NODE_ENV=production; APP_DB_FILE=<проект>/db/custom.db)
 ```
 
 Пакетный менеджер — только bun; lock-файл в репозитории один (`bun.lock`).
@@ -50,7 +51,8 @@ bun run start   # node scripts/start-prod.mjs (NODE_ENV=production)
 | --- | --- |
 | `DATABASE_URL` | SQLite БД. CLI резолвит относительный путь от `prisma/schema.prisma`, рантайм — от корня проекта (нормализация в `src/lib/server/db-url.ts`, `connection_limit=1` ставится автоматически) |
 | `APP_DB_FILE` | Явное переопределение файла БД для рантайма |
-| `TINKOFF_TOKEN` | Токен T-Bank Invest API |
+| `FINAM_API_KEY` | Ключ Finam Trade API (первичный провайдер) |
+| `TINKOFF_TOKEN` | Токен T-Bank Invest API (резерв) |
 | `TINKOFF_SECRETS_FILE` | Файл секретов (по умолчанию `<проект>/.secrets/tinkoff.env`) |
 | `SETTINGS_BACKUP_FILE` | Durable-бэкап настроек (по умолчанию `<проект>/.secrets/app-settings.json`) |
 | `APP_API_TOKEN` / `NEXT_PUBLIC_API_TOKEN` | Опциональная защита мутаций API (см. ниже) |

@@ -40,30 +40,64 @@ const MSK_MS = 3 * 3600 * 1000
 const DAY_MS = 86_400_000
 const MAX_RESPONSE_BYTES = 12 * 1024 * 1024
 
+// Shared across route bundles / instrumentation (Next.js компилирует src/lib
+// по-маршрутно: модульные let/Map дублировались, у каждой копии были свои
+// брейкер/кэши/слушатель статуса — как в lib/finam.ts и lib/db.ts)
+interface TinkoffSharedState {
+  breakerStreak: number
+  breakerOpenUntil: number
+  authDead: boolean
+  noFigi: Map<string, number>
+  noCandles: Map<string, number>
+  paceTail: Promise<void>
+  statusListener: ((u: TinkoffStatusUpdate) => void) | null
+  instrumentCache: Map<string, { figi: string; lot: number }>
+  figiPending: Map<string, Promise<{ figi: string; lot: number }>>
+  quotesCache: Map<string, { at: number; quote: MoexQuote }>
+  prevCache: Map<string, { at: number; prev: number | null; today: TodayOhlc | null }>
+  fundCache: Map<string, { at: number; fund: TinkoffFundamentals | null }>
+  fundInflight: Map<string, Promise<TinkoffFundamentals | null>>
+  earnCache: Map<string, { at: number; events: TinkoffEarningsEvent[] }>
+}
+const gTbState = globalThis as unknown as { __tinkoffSharedState?: TinkoffSharedState }
+const TB: TinkoffSharedState = (gTbState.__tinkoffSharedState ??= {
+  breakerStreak: 0,
+  breakerOpenUntil: 0,
+  authDead: false,
+  noFigi: new Map(),
+  noCandles: new Map(),
+  paceTail: Promise.resolve(),
+  statusListener: null,
+  instrumentCache: new Map(),
+  figiPending: new Map(),
+  quotesCache: new Map(),
+  prevCache: new Map(),
+  fundCache: new Map(),
+  fundInflight: new Map(),
+  earnCache: new Map(),
+})
+
 // ---------------------------------------------------------------------------
 // Circuit breaker (mirrors lib/finam.ts): 2 consecutive failures → 60s cooldown
 // ---------------------------------------------------------------------------
 
 const TB_BREAKER_THRESHOLD = 2
 const TB_COOLDOWN_MS = 60_000
-let breakerStreak = 0
-let breakerOpenUntil = 0
 
 function breakerOpen(): boolean {
-  return Date.now() < breakerOpenUntil
+  return Date.now() < TB.breakerOpenUntil
 }
 function breakerFail(): void {
-  if (++breakerStreak >= TB_BREAKER_THRESHOLD) breakerOpenUntil = Date.now() + TB_COOLDOWN_MS
+  if (++TB.breakerStreak >= TB_BREAKER_THRESHOLD) TB.breakerOpenUntil = Date.now() + TB_COOLDOWN_MS
 }
 function breakerOk(): void {
-  breakerStreak = 0
-  breakerOpenUntil = 0
+  TB.breakerStreak = 0
+  TB.breakerOpenUntil = 0
 }
 
 // A rejected token must not produce endless 401 retries — mark auth dead for
 // the process lifetime (one log line); every call then fails fast and the
 // app falls back to the ISS/stale chain as if T-Bank were not configured.
-let authDead = false
 
 // ---------------------------------------------------------------------------
 // Typed per-instrument errors
@@ -90,8 +124,6 @@ export function isTinkoffInstrumentError(e: unknown): boolean {
 // rotation instead of paying a network round trip each time.
 const NO_FIGI_TTL_MS = 60 * 60_000 // ticker missing on T-Bank — recheck hourly
 const NO_CANDLES_TTL_MS = 15 * 60_000 // empty series — recheck every 15 min
-const noFigi = new Map<string, number>()
-const noCandles = new Map<string, number>()
 
 function pruneNegative(map: Map<string, number>): void {
   const now = Date.now()
@@ -112,10 +144,9 @@ function pruneNegative(map: Map<string, number>): void {
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 const PACE_MS = 200
-let paceTail: Promise<void> = Promise.resolve()
 function paced<T>(fn: () => Promise<T>): Promise<T> {
-  const result = paceTail.then(fn)
-  paceTail = result.then(
+  const result = TB.paceTail.then(fn)
+  TB.paceTail = result.then(
     () => sleep(PACE_MS),
     () => sleep(PACE_MS),
   )
@@ -198,20 +229,19 @@ export interface TinkoffStatusUpdate {
   failClass: TinkoffFailClass
   detail: string
 }
-let statusListener: ((u: TinkoffStatusUpdate) => void) | null = null
 export function setTinkoffStatusListener(fn: (u: TinkoffStatusUpdate) => void): void {
-  statusListener = fn
+  TB.statusListener = fn
 }
 function notifyStatus(ok: boolean, failClass: TinkoffFailClass, detail: string): void {
   try {
-    statusListener?.({ ok, at: Date.now(), failClass, detail })
+    TB.statusListener?.({ ok, at: Date.now(), failClass, detail })
   } catch {
     // слушатель не должен влиять на поток запросов
   }
 }
 
 async function postTinkoff<T>(method: string, body: unknown, timeoutMs = 9000): Promise<T> {
-  if (authDead) {
+  if (TB.authDead) {
     notifyStatus(false, 'auth', 'token rejected earlier in this process')
     throw new Error('T-Bank token rejected earlier (auth dead for this process)')
   }
@@ -281,7 +311,7 @@ async function postTinkoff<T>(method: string, body: unknown, timeoutMs = 9000): 
     await new Promise((r) => setTimeout(r, 1200 * Math.pow(3, attempt)))
   }
   if (status === 401 || status === 403) {
-    authDead = true
+    TB.authDead = true
     notifyStatus(false, 'auth', `HTTP ${status}`)
     console.warn(`[t-bank] token rejected (HTTP ${status}) — T-Bank fallback disabled for this process`)
     throw new Error(`T-Bank auth failed (HTTP ${status})`)
@@ -300,19 +330,34 @@ async function postTinkoff<T>(method: string, body: unknown, timeoutMs = 9000): 
     throw new Error(`Bad JSON from T-Bank ${method}`)
   }
   const errBody = json as TinkoffError & Record<string, unknown>
-  // error bodies look like { code, message, description } and never carry
-  // payload keys — any body with a numeric code and no payload key is an error
-  if (
-    typeof errBody.code === 'number' &&
-    typeof errBody.message === 'string' &&
-    !('candles' in errBody) &&
-    !('lastPrices' in errBody) &&
-    !('instruments' in errBody) &&
-    !('dividends' in errBody)
-  ) {
+  // Error bodies look like { code, message, description } — message может быть
+  // null/отсутствовать (раньше пара code+string message пропускала такую
+  // ошибку как успех: ложный ok/пустой кэш инструментов). Успешный payload
+  // всегда несёт свой ключ и НЕ несёт code/description.
+  const TB_PAYLOAD_KEYS = [
+    'candles',
+    'lastPrices',
+    'instruments',
+    'dividends',
+    'accounts',
+    'lastTrades',
+    'orderBook',
+    'bids',
+    'asks',
+    'instrument',
+    'fundamentals',
+    'events',
+  ]
+  const hasPayload = TB_PAYLOAD_KEYS.some((k) => k in errBody)
+  const looksLikeError =
+    typeof errBody.code === 'number' ||
+    typeof errBody.description === 'string' ||
+    typeof errBody.message === 'string'
+  if (looksLikeError && !hasPayload) {
     breakerFail()
-    notifyStatus(false, 'other', `${method.split('/').pop() ?? ''}: ${String(errBody.message ?? '').slice(0, 80)}`)
-    throw new Error(`T-Bank ${method}: ${errBody.message}`)
+    const errText = String(errBody.message ?? errBody.description ?? 'error')
+    notifyStatus(false, 'other', `${method.split('/').pop() ?? ''}: ${errText.slice(0, 80)}`)
+    throw new Error(`T-Bank ${method}: ${errText}`)
   }
   breakerOk()
   notifyStatus(true, '', method.includes('/') ? (method.split('/').pop() ?? '') : method)
@@ -332,8 +377,6 @@ interface TinkoffInstrument {
   name?: string
 }
 
-const instrumentCache = new Map<string, { figi: string; lot: number }>()
-const figiPending = new Map<string, Promise<{ figi: string; lot: number }>>()
 
 /**
  * Persisted mapping layer: the ticker→FIGI resolve costs one FindInstrument
@@ -386,19 +429,19 @@ async function persistInstrument(ticker: string, inst: { figi: string; lot: numb
 
 async function resolveInstrument(tickerRaw: string): Promise<{ figi: string; lot: number }> {
   const ticker = tickerRaw.trim().toUpperCase()
-  const cached = instrumentCache.get(ticker)
+  const cached = TB.instrumentCache.get(ticker)
   if (cached) return cached
   const persisted = await loadPersistedInstrument(ticker)
   if (persisted) {
-    instrumentCache.set(ticker, persisted)
+    TB.instrumentCache.set(ticker, persisted)
     return persisted
   }
-  pruneNegative(noFigi)
-  const absentAt = noFigi.get(ticker)
+  pruneNegative(TB.noFigi)
+  const absentAt = TB.noFigi.get(ticker)
   if (absentAt && Date.now() - absentAt < NO_FIGI_TTL_MS) {
     throw new TinkoffInstrumentError(`No T-Bank instrument mapped for ${ticker} (known absent)`)
   }
-  const pending = figiPending.get(ticker)
+  const pending = TB.figiPending.get(ticker)
   if (pending) return pending
   const p = (async () => {
     try {
@@ -414,18 +457,18 @@ async function resolveInstrument(tickerRaw: string): Promise<{ figi: string; lot
         list.find((i) => i.ticker === ticker && i.classCode !== 'TQCB')
       if (!match) {
         // remember per-symbol: absent tickers (GAZPP) must not poison the chain
-        noFigi.set(ticker, Date.now())
+        TB.noFigi.set(ticker, Date.now())
         throw new TinkoffInstrumentError(`No TQBR instrument mapped on T-Bank for ${ticker}`)
       }
       const inst = { figi: match.figi, lot: match.lot && match.lot > 0 ? match.lot : 1 }
-      instrumentCache.set(ticker, inst)
+      TB.instrumentCache.set(ticker, inst)
       void persistInstrument(ticker, inst)
       return inst
     } finally {
-      figiPending.delete(ticker)
+      TB.figiPending.delete(ticker)
     }
   })()
-  figiPending.set(ticker, p)
+  TB.figiPending.set(ticker, p)
   return p
 }
 
@@ -587,8 +630,8 @@ export async function fetchTinkoffCandles(ticker: string, interval: string): Pro
   const cacheKey = `${ticker}:${interval}`
   const hit = candleCache.get(cacheKey)
   if (hit && Date.now() - hit.at < CANDLE_TTL_MS) return hit.bars
-  pruneNegative(noCandles)
-  const absentAt = noCandles.get(cacheKey)
+  pruneNegative(TB.noCandles)
+  const absentAt = TB.noCandles.get(cacheKey)
   if (absentAt && Date.now() - absentAt < NO_CANDLES_TTL_MS) {
     throw new TinkoffInstrumentError(`No T-Bank candles for ${ticker} (${interval}) — known empty series`)
   }
@@ -692,7 +735,7 @@ export async function fetchTinkoffCandles(ticker: string, interval: string): Pro
   if (dedup.length === 0) {
     // suspended / illiquid in this window (e.g. PIKK 10m) — per-symbol
     // degradation with a TTL, never a process-wide provider pause
-    noCandles.set(cacheKey, Date.now())
+    TB.noCandles.set(cacheKey, Date.now())
     throw new TinkoffInstrumentError(`No T-Bank candles for ${ticker} (${interval})`)
   }
   candleCache.set(cacheKey, { at: Date.now(), bars: dedup })
@@ -711,13 +754,11 @@ interface TodayOhlc {
   volume: number
 }
 
-const quotesCache = new Map<string, { at: number; quote: MoexQuote }>()
 const QUOTE_TTL_MS = 5_000
-const prevCache = new Map<string, { at: number; prev: number | null; today: TodayOhlc | null }>()
 const PREV_TTL_MS = 60_000
 
 async function loadPrevClose(ticker: string): Promise<{ prev: number | null; today: TodayOhlc | null }> {
-  const hit = prevCache.get(ticker)
+  const hit = TB.prevCache.get(ticker)
   if (hit && Date.now() - hit.at < PREV_TTL_MS) return { prev: hit.prev, today: hit.today }
   let prev: number | null = null
   let today: TodayOhlc | null = null
@@ -747,7 +788,7 @@ async function loadPrevClose(ticker: string): Promise<{ prev: number | null; tod
   } catch {
     // DB unavailable — the quote still serves the live last price
   }
-  prevCache.set(ticker, { at: Date.now(), prev, today })
+  TB.prevCache.set(ticker, { at: Date.now(), prev, today })
   return { prev, today }
 }
 
@@ -774,7 +815,7 @@ export async function fetchTinkoffQuotes(tickers: string[]): Promise<Map<string,
   const out = new Map<string, MoexQuote>()
   const need: string[] = []
   for (const t of uniq) {
-    const hit = quotesCache.get(t)
+    const hit = TB.quotesCache.get(t)
     if (hit && now - hit.at < QUOTE_TTL_MS) out.set(t, hit.quote)
     else need.push(t)
   }
@@ -843,7 +884,7 @@ export async function fetchTinkoffQuotes(tickers: string[]): Promise<Map<string,
       value: null, // RUB turnover is not exposed by GetLastPrices
       fetchedAt,
     }
-    quotesCache.set(ticker, { at: now, quote })
+    TB.quotesCache.set(ticker, { at: now, quote })
     out.set(ticker, quote)
   }
   return out
@@ -907,13 +948,11 @@ interface TinkoffFundamentalsRaw {
 
 const FUND_TTL_MS = 12 * 3600_000
 const FUND_EMPTY_TTL_MS = 30 * 60_000
-const fundCache = new Map<string, { at: number; fund: TinkoffFundamentals | null }>()
-const fundInflight = new Map<string, Promise<TinkoffFundamentals | null>>()
 
 const numOrNull = (v: number | undefined | null): number | null =>
   typeof v === 'number' && Number.isFinite(v) ? v : null
 
-// assetUid-резолв (процесс-лайфтайм, рядом с instrumentCache): GetAssetFundamentals
+// assetUid-резолв (процесс-лайфтайм, рядом с TB.instrumentCache): GetAssetFundamentals
 // принимает ТОЛЬКО assetUid — figi даёт пустой fundamentals-массив (проба 2026-12-13)
 const assetUidCache = new Map<string, string>()
 
@@ -939,9 +978,9 @@ async function resolveAssetUid(ticker: string): Promise<string> {
  */
 export async function fetchTinkoffFundamentals(tickerRaw: string): Promise<TinkoffFundamentals | null> {
   const ticker = tickerRaw.trim().toUpperCase()
-  const hit = fundCache.get(ticker)
+  const hit = TB.fundCache.get(ticker)
   if (hit && Date.now() - hit.at < (hit.fund ? FUND_TTL_MS : FUND_EMPTY_TTL_MS)) return hit.fund
-  const pending = fundInflight.get(ticker)
+  const pending = TB.fundInflight.get(ticker)
   if (pending) return pending
   const p = (async (): Promise<TinkoffFundamentals | null> => {
     try {
@@ -978,13 +1017,13 @@ export async function fetchTinkoffFundamentals(tickerRaw: string): Promise<Tinko
             evToEbitda: numOrNull(raw.evToEbitdaMrq),
           }
         : null
-      fundCache.set(ticker, { at: Date.now(), fund })
+      TB.fundCache.set(ticker, { at: Date.now(), fund })
       return fund
     } finally {
-      fundInflight.delete(ticker)
+      TB.fundInflight.delete(ticker)
     }
   })()
-  fundInflight.set(ticker, p)
+  TB.fundInflight.set(ticker, p)
   return p
 }
 
@@ -1012,11 +1051,13 @@ interface TinkoffReportRaw {
 }
 
 const EARN_TTL_MS = 12 * 3600_000
-const earnCache = new Map<string, { at: number; events: TinkoffEarningsEvent[] }>()
 
 export async function fetchTinkoffEarnings(tickerRaw: string, fromIso: string, toIso: string): Promise<TinkoffEarningsEvent[]> {
   const ticker = tickerRaw.trim().toUpperCase()
-  const hit = earnCache.get(ticker)
+  // окно дат входит в ключ: прежде кэш только по тикеру возвращал чужой срез
+  // (другой from/to) в течение 12 часов
+  const cacheKey = `${ticker}|${fromIso}|${toIso}`
+  const hit = TB.earnCache.get(cacheKey)
   if (hit && Date.now() - hit.at < EARN_TTL_MS) return hit.events
   const { figi } = await resolveInstrument(ticker)
   const resp = await postTinkoff<{ events?: TinkoffReportRaw[] }>(
@@ -1044,7 +1085,7 @@ export async function fetchTinkoffEarnings(tickerRaw: string, fromIso: string, t
     if (!cur || ev.dateISO < cur.dateISO) best.set(key, ev)
   }
   const events = [...best.values()].sort((a, b) => a.dateISO.localeCompare(b.dateISO))
-  earnCache.set(ticker, { at: Date.now(), events })
+  TB.earnCache.set(cacheKey, { at: Date.now(), events })
   return events
 }
 

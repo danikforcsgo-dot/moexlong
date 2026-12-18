@@ -15,9 +15,8 @@
 // so between those moments every identical call is a pure waste of CPU.
 //
 // Design:
-//   • LRU Map keyed by cacheKey + a CHEAP bars fingerprint (sampled rolling
-//     hash over OHLCV — O(n/8), no full rehash) + paramsHash + priceStep +
-//     the two output-shaping caps;
+//   • LRU Map keyed by cacheKey + a full rolling FNV hash over OHLCV+buy/sell
+//     всех баров + paramsHash + priceStep + the two output-shaping caps;
 //   • shared EngineRunResult references — callers MUST NOT mutate (documented
 //     on the type); routes only read or shallow-spread before serving;
 //   • TTL + LRU cap bound memory; a silent bypass (never a stale result) — the
@@ -57,13 +56,11 @@ let hits = 0
 let misses = 0
 
 /**
- * Cheap fingerprint of a bar series: length, boundary times, last close and a
- * sampled rolling hash (every 8th bar) over OHLCV. A provider cache rotation
- * that keeps `length` but swaps values flips the hash; an appended bar flips
- * length + lastTime. NOT cryptographic — collisions between two DIFFERENT
- * series that agree on all sampled fields would require identical histories
- * at every 8th bar AND identical boundaries, which the deterministic provider
- * layer does not produce.
+ * Fingerprint of a bar series: length, boundary times, last close and a FULL
+ * rolling hash over every bar's time/OHLCV/buy-sell attribution. Прежняя
+ * выборка каждого 8-го бара пропускала правки истории вне сэмпла (бэкфилл,
+ * коррекция OHLC, дозаполнение volumeBuy/Sell) и до 20 минут отдавала
+ * устаревшие уровни; 2000 баров хэшируются за доли миллисекунды.
  */
 export function barsFingerprint(bars: Bar[]): string {
   const n = bars.length
@@ -71,8 +68,10 @@ export function barsFingerprint(bars: Bar[]): string {
   const first = bars[0]
   const last = bars[n - 1]
   let h = 2166136261 >>> 0
-  for (let i = 0; i < n; i += 8) {
+  for (let i = 0; i < n; i++) {
     const b = bars[i]
+    h = (h ^ (Math.floor(b.time / 1000) >>> 0)) >>> 0
+    h = Math.imul(h, 16777619) >>> 0
     // FNV-1a-ish mix of quantized OHLCV (1e-4 price / 1 volume resolution —
     // far below any real tick, far above float noise)
     h = (h ^ Math.round(b.open * 10000)) >>> 0

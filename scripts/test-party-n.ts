@@ -3,11 +3,11 @@
 // пересборка недели + сверка PP/R/S), N1 конфлюенс (кластеры/score на
 // синтетике + инварианты на реальных данных через API-повтор расчёта),
 // N3 дивидендные гэпы (каждый найденный гэп — в окне 10 дней после отсечки).
-import { db } from '/home/z/my-project/moexlong/src/lib/db'
-import { splitConfirmedBars } from '/home/z/my-project/moexlong/src/lib/data'
-import { weeklyPivots, confluenceZones, dividendGapStats } from '/home/z/my-project/moexlong/src/lib/flow-structure'
-import type { Bar, DivCutoff } from '/home/z/my-project/moexlong/src/lib/types'
-import seedJson from '/home/z/my-project/moexlong/src/data/dividends-seed.json'
+import { db } from '../src/lib/db'
+import { splitConfirmedBars } from '../src/lib/data'
+import { weeklyPivots, confluenceZones, dividendGapStats } from '../src/lib/flow-structure'
+import type { Bar, DivCutoff } from '../src/lib/types'
+import seedJson from '../src/data/dividends-seed.json'
 
 async function loadConfirmed1D(symbolId: string, take = 1200): Promise<Bar[]> {
   const rows = await db.candle.findMany({
@@ -32,23 +32,33 @@ function mondayKey(tMs: number): string {
   return `${monday.getUTCFullYear()}-${monday.getUTCMonth() + 1}-${monday.getUTCDate()}`
 }
 
+function mondayMs(tMs: number): number {
+  const d = new Date(tMs + 3 * 3600 * 1000)
+  const day = d.getUTCDay()
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((day + 6) % 7))
+}
+
 function manualPivots(bars: Bar[]): { pp: number; r1: number; s1: number; r2: number; s2: number } | null {
   const n = bars.length
   if (n < 10) return null
-  const cur = mondayKey(bars[n - 1].time)
-  const weeks = new Map<string, { h: number; l: number; c: number }>()
+  // текущая неделя — календарная для живого ряда (в понедельник последний
+  // подтверждённый бар — пятница, и источник пивотов = именно она)
+  const live = Date.now() - bars[n - 1].time <= 10 * 86_400_000
+  const curStart = mondayMs(live ? Date.now() : bars[n - 1].time)
+  const weeks = new Map<number, { h: number; l: number; c: number }>()
+  let srcStart = -Infinity
   for (const b of bars) {
-    const w = weeks.get(mondayKey(b.time))
+    const ws = mondayMs(b.time)
+    if (ws < curStart && ws > srcStart) srcStart = ws
+    const w = weeks.get(ws)
     if (w) {
       w.h = Math.max(w.h, b.high)
       w.l = Math.min(w.l, b.low)
       w.c = b.close
-    } else weeks.set(mondayKey(b.time), { h: b.high, l: b.low, c: b.close })
+    } else weeks.set(ws, { h: b.high, l: b.low, c: b.close })
   }
-  const keys = [...weeks.keys()]
-  const idx = keys.indexOf(cur)
-  if (idx <= 0) return null
-  const pw = weeks.get(keys[idx - 1])!
+  const pw = weeks.get(srcStart)
+  if (!pw) return null
   const pp = (pw.h + pw.l + pw.c) / 3
   return { pp, r1: 2 * pp - pw.l, s1: 2 * pp - pw.h, r2: pp + (pw.h - pw.l), s2: pp - (pw.h - pw.l) }
 }
@@ -151,7 +161,7 @@ async function main() {
       const gapPct = ((b.open - prev.close) / prev.close) * 100
       if (!(gapPct <= -thrAdaptive)) continue
       const barDay = utcDay(isoOf(b.time))
-      const inWin = cut.some((c) => barDay - c >= 0 && barDay - c <= 10 * 86400000)
+      const inWin = cut.some((c) => barDay - c >= 86400000 && barDay - c <= 10 * 86400000)
       if (inWin) verified++
     }
     const match = verified === st.n

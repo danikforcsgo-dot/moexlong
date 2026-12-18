@@ -19,9 +19,11 @@ const SECRETS_CANDIDATES: string[] = [
     ? [path.resolve(process.cwd(), process.env.TINKOFF_SECRETS_FILE.trim())]
     : []),
   path.resolve(process.cwd(), '.secrets', 'tinkoff.env'),
-  '/home/z/.secrets/tinkoff.env',
+  // legacy sandbox path — только POSIX: на Windows '/home/z/...' резолвится
+  // в C:\home\z\.secrets (файл с токенами вне проекта)
+  ...(process.platform === 'win32' ? [] : ['/home/z/.secrets/tinkoff.env']),
 ]
-const SECRETS_FILE = SECRETS_CANDIDATES.find((p) => fs.existsSync(p)) ?? SECRETS_CANDIDATES[1]
+const SECRETS_FILE = SECRETS_CANDIDATES.find((p) => fs.existsSync(p)) ?? SECRETS_CANDIDATES[0]
 
 // The durable SQLite location is resolved by lib/server/db-url.ts and
 // passed to PrismaClient as an EXPLICIT datasourceUrl at construction time
@@ -78,9 +80,14 @@ const PERSISTABLE_KEYS = [
   'TINKOFF_INSECURE_TLS',
   'MOEX_INSECURE_TLS',
 ] as const
+// Цель записи — TINKOFF_SECRETS_FILE (start-prod передаёт абсолютный путь от
+// корня проекта; standalone server.js уже сделал chdir в .next/standalone,
+// поэтому cwd-относительный путь писал бы секреты внутрь сборочного каталога).
 const PERSIST_PATHS = [
-  path.resolve(process.cwd(), '.secrets', 'tinkoff.env'),
-  '/home/z/.secrets/tinkoff.env',
+  process.env.TINKOFF_SECRETS_FILE?.trim()
+    ? path.resolve(process.env.TINKOFF_SECRETS_FILE.trim())
+    : path.resolve(process.cwd(), '.secrets', 'tinkoff.env'),
+  ...(process.platform === 'win32' ? [] : ['/home/z/.secrets/tinkoff.env']),
 ]
 
 function persistSecretsIfMissing(): void {

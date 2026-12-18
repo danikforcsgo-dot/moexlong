@@ -109,11 +109,19 @@ export function laplaceBatch(
   // d = w − theta: deviation from the anchor weights this update starts from
   const dev = (w: number[]): number[] => w.map((v, i) => v - theta[i])
   let fCur = evalLoss(t)
+  let ok = true
   for (let iter = 0; iter < maxIter; iter++) {
     const g = new Array<number>(k).fill(0)
     const h = new Array<number>(k * k).fill(0)
     const d = dev(t)
-    for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) g[i] += Q[i * k + j] * d[j]
+    for (let i = 0; i < k; i++) {
+      for (let j = 0; j < k; j++) {
+        g[i] += Q[i * k + j] * d[j]
+        // гессиан целевой функции = Q (приор) + Σ v·p(1−p)·xxᵀ; без Q шаг
+        // не ньютоновский и при большой накопленной информации Q терял сходимость
+        h[i * k + j] += Q[i * k + j]
+      }
+    }
     for (const r of rows) {
       let eta = 0
       for (let j = 0; j < k; j++) eta += t[j] * r.x[j]
@@ -127,8 +135,13 @@ export function laplaceBatch(
     }
     for (let i = 0; i < k; i++) h[i * k + i] += ridge
     const s = choleskySolve(h, g, k)
-    if (!s) break
+    if (!s) {
+      ok = false
+      break
+    }
     // line search
+    let stepMax = 0
+    for (let i = 0; i < k; i++) stepMax = Math.max(stepMax, Math.abs(s[i]))
     let a = 1
     let improved = false
     for (let ls = 0; ls < 20; ls++) {
@@ -144,7 +157,13 @@ export function laplaceBatch(
       }
       a /= 2
     }
-    if (!improved) break
+    if (!improved) {
+      // отсутствие улучшения при заметном шаге — сбой; нулевой шаг = сошлись
+      let tmax = 1
+      for (let i = 0; i < k; i++) tmax = Math.max(tmax, Math.abs(t[i]))
+      if (stepMax > 1e-8 * tmax) ok = false
+      break
+    }
   }
   // Final information: Q + Σ w·x xᵀ, repacked into the persistent 5×5 layout
   // (weights beyond k stay zero — rows only touch the top-left block).
@@ -158,7 +177,7 @@ export function laplaceBatch(
     for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) fin[i * 5 + j] += w * r.x[i] * r.x[j]
   }
   const packed = packInfo5(fin)
-  return [t, packed, true]
+  return [t, packed, ok]
 }
 
 // One closed teacher candle for a Student: a full fit over every row until the
@@ -169,7 +188,11 @@ export function teachStudent(s: StudentState, row: StudentRow, count: number): v
   s.rows.push(row)
   if (s.rows.length > 600) s.rows.shift()
   if (!s.valid || count >= s.nextFit) {
-    const [th, inf, ok] = laplaceBatch(s.rows, s.theta, s.info, { ridge: 1e-6 })
+    // Полный рефит — от НУЛЕВОЙ априорной информации по всем сохранённым
+    // строкам: s.info уже содержит их вклад (Q + Σ H), передача его как Q
+    // повторно добавляла те же строки и раздувала информацию (веса замерзали).
+    const zeroInfo = new Array<number>(15).fill(0)
+    const [th, inf, ok] = laplaceBatch(s.rows, s.theta, zeroInfo, { ridge: 1e-6 })
     if (ok) {
       s.theta = th
       s.info = inf
@@ -177,9 +200,11 @@ export function teachStudent(s: StudentState, row: StudentRow, count: number): v
       s.nextFit = 2 * count
     }
   } else {
-    const [th, inf] = laplaceBatch([row], s.theta, s.info)
-    s.theta = th
-    s.info = inf
+    const [th, inf, ok] = laplaceBatch([row], s.theta, s.info)
+    if (ok) {
+      s.theta = th
+      s.info = inf
+    }
   }
 }
 

@@ -111,6 +111,10 @@ async function sweep(state: MonitorState): Promise<void> {
   const rows = new Map<string, Row>() // confirmed MEGA_UP inserts (idempotent)
   const formingRows = new Map<string, Row>() // FORMING upserts for symbols processed THIS sweep
   const processedSymbols = new Set<string>() // whose forming state is authoritative this sweep
+  // Memo этого свипа коммитится в lastProcessed ТОЛЬКО после успешной записи
+  // в БД: прежний ранний lastProcessed.set терял найденные MEGA_UP навсегда,
+  // если findMany/insert падал (исключение глоталось, ключ уже «обработан»)
+  const stagedMemo = new Map<string, { lastBarTime: number; paramsKey: string; formingKey: string }>()
   // events older than the retention window must NEVER be inserted: the hourly
   // prune deletes them by createdAt, and the next sweep would re-insert them
   // with a fresh createdAt — a resurrection loop that re-toasts old spikes
@@ -142,7 +146,7 @@ async function sweep(state: MonitorState): Promise<void> {
           // back-fill depth (500 bars) used to overflow the engine's 400-event
           // cap and silently evict OLD MEGA_UP rows from the replay window
           const eng = runEngine({ bars: confirmed, params: engine, priceStep: sym.priceStep, eventCap: 2000, forming })
-          lastProcessed.set(memoKey, { lastBarTime, paramsKey, formingKey })
+          stagedMemo.set(memoKey, { lastBarTime, paramsKey, formingKey })
           // this symbol's forming state is now authoritative for the sweep
           processedSymbols.add(sym.symbolId)
           // Anatomy annotation (step 4 of the VP Anatomies port): the classifier
@@ -258,7 +262,10 @@ async function sweep(state: MonitorState): Promise<void> {
       // sweep re-runs every key and re-inserts (ids are idempotent). A partial
       // per-row failure means the DB is broken, not that rows already exist (the
       // `existing` pre-filter above already removed known duplicates).
-      if (inserted < toInsert.length) lastProcessed.clear()
+      if (inserted < toInsert.length) {
+        lastProcessed.clear()
+        stagedMemo.clear()
+      }
     }
   }
 
@@ -285,6 +292,7 @@ async function sweep(state: MonitorState): Promise<void> {
         // DB hiccup/outage: forget every key so the next sweep retries (same
         // safety-net rule as the MEGA_UP inserts above)
         lastProcessed.clear()
+        stagedMemo.clear()
         break
       }
     }
@@ -311,6 +319,8 @@ async function sweep(state: MonitorState): Promise<void> {
       })
       .catch(() => {})
   }
+  // Все записи свипа прошли успешно — только теперь фиксируем memo
+  for (const [k, v] of stagedMemo) lastProcessed.set(k, v)
 }
 
 function tick(state: MonitorState): void {

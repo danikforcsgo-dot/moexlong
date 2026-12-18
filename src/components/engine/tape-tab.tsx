@@ -19,6 +19,7 @@
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { fetchJsonSafe } from '@/lib/client-fetch'
+import { findSymbol } from '@/lib/universes'
 import { RefreshCw, Wifi, WifiOff } from 'lucide-react'
 import { io, type Socket } from 'socket.io-client'
 import { useEffect, useRef, useState } from 'react'
@@ -97,8 +98,11 @@ function fmtSize(v: number): string {
   return v.toLocaleString('ru-RU', { maximumFractionDigits: 0 })
 }
 
-function fmtPrice(v: number): string {
-  return v.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+function fmtPrice(v: number, step = 0.01): string {
+  // знаков после запятой — по шагу цены бумаги (0.0001 у HYDR/SGZH/IRAO:
+  // прежние фиксированные 2 знака сливали разные уровни стакана/ленты)
+  const digits = step > 0 && step < 1 ? Math.min(6, Math.max(2, Math.ceil(-Math.log10(step) - 1e-9))) : 2
+  return v.toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
 
 function fmtTime(ts: number): string {
@@ -131,7 +135,20 @@ export function TapeTab({ ticker }: Props) {
   const [tapeNote, setTapeNote] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loadTick, setLoadTick] = useState(0) // кнопка «Обновить»
+  // alive — только «компонент смонтирован» (для async-хендлеров corp/news);
+  // эффект [ticker] использует собственный локальный disposed (сброс общего
+  // ref во втором эффекте делал старые таймеры/запросы «живыми» после смены тикера)
   const alive = useRef(true)
+  const tickerRef = useRef(ticker)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
+  useEffect(() => {
+    tickerRef.current = ticker
+  }, [ticker])
 
   // корпоративные события/опционы/новости — ленивые под-блоки
   const [corp, setCorp] = useState<CorporateResp | null>(null)
@@ -143,20 +160,26 @@ export function TapeTab({ ticker }: Props) {
   const [obProvider, setObProvider] = useState<'finam' | 't-bank' | null>(null)
 
   useEffect(() => {
-    alive.current = true
+    let disposed = false
     setMode('connecting')
     setBook(null)
     setTrades([])
     setTapeNote(null)
     setError(null)
     setObProvider(null)
+    // корп. события/новости принадлежат тикеру — сбрасываем при смене
+    setCorp(null)
+    setNews(null)
+    setCorpLoading(false)
+    setNewsLoading(false)
 
     let socket: Socket | null = null
     let restTimer: ReturnType<typeof setInterval> | null = null
+    let t6: ReturnType<typeof setTimeout> | null = null
     let wsBookAt = 0
 
     const applyTrades = (list: Trade[], note: string | null) => {
-      if (!alive.current) return
+      if (disposed) return
       setTapeNote(note)
       setTrades((prev) => {
         const seen = new Set(prev.map((x) => x.tradeId))
@@ -166,13 +189,13 @@ export function TapeTab({ ticker }: Props) {
     }
 
     const restPoll = async (): Promise<void> => {
-      if (!alive.current) return
+      if (disposed) return
       try {
         const [ob, tr] = await Promise.allSettled([
           fetchJsonSafe<OrderbookResp>(`/api/orderbook?secid=${encodeURIComponent(ticker)}`, { timeoutMs: 12_000, retries: 0 }),
           fetchJsonSafe<TradesResp>(`/api/trades?secid=${encodeURIComponent(ticker)}&limit=${TAPE_CAP}`, { timeoutMs: 12_000, retries: 0 }),
         ])
-        if (!alive.current) return
+        if (disposed) return
         if (ob.status === 'fulfilled' && ob.value && !ob.value.error) {
           const v = ob.value
           const bids: DepthRow[] = v.bids.map((r) => ({ price: r.price, size: r.buySize }))
@@ -203,7 +226,7 @@ export function TapeTab({ ticker }: Props) {
     }
 
     const startRestFallback = (): void => {
-      if (restTimer) return
+      if (disposed || restTimer) return
       setMode('rest')
       void restPoll()
       restTimer = setInterval(() => void restPoll(), REST_POLL_MS)
@@ -213,7 +236,7 @@ export function TapeTab({ ticker }: Props) {
       // первичный REST-снимок ленты: WS пушит только новые сделки
       try {
         const tr = await fetchJsonSafe<TradesResp>(`/api/trades?secid=${encodeURIComponent(ticker)}&limit=${TAPE_CAP}`, { timeoutMs: 12_000, retries: 0 })
-        if (alive.current && tr && !tr.error && tr.trades.length > 0) {
+        if (!disposed && tr && !tr.error && tr.trades.length > 0) {
           applyTrades(tr.trades, tr.note ?? null)
         }
       } catch {
@@ -222,7 +245,7 @@ export function TapeTab({ ticker }: Props) {
     }
 
     const t0 = setTimeout(() => {
-      if (!alive.current) return
+      if (disposed) return
       // 1) WS-мост (live поток)
       try {
         socket = io('/?XTransformPort=3005', {
@@ -235,38 +258,40 @@ export function TapeTab({ ticker }: Props) {
           timeout: 8000,
         })
         socket.on('connect', () => {
-          if (!alive.current) return
+          if (disposed) return
           setMode('ws')
           setError(null)
           socket?.emit('watch', { symbol: ticker })
           void bootstrap()
         })
         socket.on('disconnect', () => {
-          if (alive.current) setMode('connecting')
+          if (!disposed) setMode('connecting')
           startRestFallback()
         })
         socket.on('connect_error', () => startRestFallback())
         socket.on('finam-status', (d: { up?: boolean }) => {
-          if (!alive.current || !d) return
+          if (disposed || !d) return
           if (d.up) setMode('ws')
         })
         socket.on('finam-error', (d: { message?: string }) => {
-          if (alive.current && d?.message) setError(`Поток Финама: ${d.message}`)
+          if (!disposed && d?.message) setError(`Поток Финама: ${d.message}`)
         })
         socket.on('book', (d: { symbol?: string; rows?: Array<{ price: number; buy: number; sell: number }> }) => {
-          if (!alive.current || d?.symbol !== ticker || !d.rows) return
+          if (disposed || d?.symbol !== ticker || !d.rows) return
           wsBookAt = Date.now()
           const b = bookFromWsRows(d.rows)
           if (b) setBook(b)
         })
         socket.on('trades', (d: { symbol?: string; trades?: Trade[] }) => {
-          if (!alive.current || d?.symbol !== ticker || !d.trades?.length) return
+          if (disposed || d?.symbol !== ticker || !d.trades?.length) return
           applyTrades(d.trades, null)
         })
         // мост может не подняться (сервис перезапускается) — страховка:
-        // за 6 с без WS-данных стакана включаем REST-опрос
-        setTimeout(() => {
-          if (alive.current && !wsBookAt && !restTimer) startRestFallback()
+        // за 6 с без WS-данных стакана включаем REST-опрос; таймер чистится
+        // в cleanup (раньше неочищенный таймер старого тикера срабатывал уже
+        // после смены тикера и запускал REST-опрос чужой бумаги)
+        t6 = setTimeout(() => {
+          if (!disposed && !wsBookAt && !restTimer) startRestFallback()
         }, 6_000)
       } catch {
         startRestFallback()
@@ -274,8 +299,9 @@ export function TapeTab({ ticker }: Props) {
     }, 0)
 
     return () => {
-      alive.current = false
+      disposed = true
       clearTimeout(t0)
+      if (t6) clearTimeout(t6)
       if (restTimer) clearInterval(restTimer)
       if (socket) {
         socket.emit('unwatch', { symbol: ticker })
@@ -287,12 +313,13 @@ export function TapeTab({ ticker }: Props) {
   // кнопка «Обновить»: рестарт опроса сразу
   useEffect(() => {
     if (loadTick === 0) return
+    let cancelled = false
     const t = setTimeout(() => {
       // перезапуск эффект-цепочки лениво: простая подгрузка REST поверх текущего режима
       void (async () => {
         try {
           const ob = await fetchJsonSafe<OrderbookResp>(`/api/orderbook?secid=${encodeURIComponent(ticker)}`, { timeoutMs: 12_000, retries: 0 })
-          if (alive.current && ob && !ob.error) {
+          if (!cancelled && alive.current && ob && !ob.error) {
             setBook({
               asks: ob.asks.map((r) => ({ price: r.price, size: r.sellSize })),
               bids: ob.bids.map((r) => ({ price: r.price, size: r.buySize })),
@@ -305,7 +332,7 @@ export function TapeTab({ ticker }: Props) {
             })
           }
           const tr = await fetchJsonSafe<TradesResp>(`/api/trades?secid=${encodeURIComponent(ticker)}&limit=${TAPE_CAP}`, { timeoutMs: 12_000, retries: 0 })
-          if (alive.current && tr && !tr.error) {
+          if (!cancelled && alive.current && tr && !tr.error) {
             setTapeNote(tr.note ?? null)
             setTrades(tr.trades.slice(0, TAPE_CAP))
           }
@@ -314,34 +341,44 @@ export function TapeTab({ ticker }: Props) {
         }
       })()
     }, 0)
-    return () => clearTimeout(t)
+    return () => {
+      cancelled = true
+      clearTimeout(t)
+    }
   }, [loadTick, ticker])
 
   const loadCorp = async (): Promise<void> => {
+    const reqTicker = ticker
     setCorpLoading(true)
     try {
-      const resp = await fetchJsonSafe<CorporateResp>(`/api/corporate?secid=${encodeURIComponent(ticker)}`, { timeoutMs: 20_000, retries: 1 })
-      if (resp) setCorp(resp)
+      const resp = await fetchJsonSafe<CorporateResp>(`/api/corporate?secid=${encodeURIComponent(reqTicker)}`, { timeoutMs: 20_000, retries: 1 })
+      if (alive.current && tickerRef.current === reqTicker) setCorp(resp)
     } catch {
-      setCorp({ splits: null, bonds: null, options: null, errors: { splits: 'нет ответа', bonds: null, options: null } })
+      if (alive.current && tickerRef.current === reqTicker) {
+        setCorp({ splits: null, bonds: null, options: null, errors: { splits: 'нет ответа', bonds: null, options: null } })
+      }
     } finally {
-      setCorpLoading(false)
+      if (alive.current && tickerRef.current === reqTicker) setCorpLoading(false)
     }
   }
 
   const loadNews = async (): Promise<void> => {
+    const reqTicker = ticker
     setNewsLoading(true)
     try {
-      const resp = await fetchJsonSafe<NewsResp>(`/api/news?secid=${encodeURIComponent(ticker)}&limit=10`, { timeoutMs: 15_000, retries: 0 })
-      if (resp) setNews(resp)
+      const resp = await fetchJsonSafe<NewsResp>(`/api/news?secid=${encodeURIComponent(reqTicker)}&limit=10`, { timeoutMs: 15_000, retries: 0 })
+      if (alive.current && tickerRef.current === reqTicker) setNews(resp)
     } catch (e) {
-      setNews({ items: [], error: e instanceof Error ? e.message : 'нет ответа' })
+      if (alive.current && tickerRef.current === reqTicker) {
+        setNews({ items: [], error: e instanceof Error ? e.message : 'нет ответа' })
+      }
     } finally {
-      setNewsLoading(false)
+      if (alive.current && tickerRef.current === reqTicker) setNewsLoading(false)
     }
   }
 
   const maxDepthSize = Math.max(1, ...(book?.asks ?? []).map((r) => r.size), ...(book?.bids ?? []).map((r) => r.size))
+  const priceStep = findSymbol(`moex:${ticker}`)?.priceStep ?? 0.01
   const modeBadge =
     mode === 'ws'
       ? { label: 'WS-поток', cls: 'border-teal-500/40 bg-teal-500/10 text-teal-300', icon: <Wifi className="w-3 h-3" aria-hidden /> }
@@ -408,16 +445,16 @@ export function TapeTab({ ticker }: Props) {
             {[...book.asks].reverse().map((r) => (
               <div key={`a${r.price}`} className="relative flex items-center px-2.5 h-5 text-[11px] tabular-nums">
                 <div className="absolute inset-y-0 right-2.5 bg-red-500/10" style={{ width: `${(r.size / maxDepthSize) * 55}%` }} aria-hidden />
-                <span className="relative w-20 text-red-300/90">{fmtPrice(r.price)}</span>
+                <span className="relative w-20 text-red-300/90">{fmtPrice(r.price, priceStep)}</span>
                 <span className="relative ml-auto text-zinc-400" title="Объём предложения">{fmtSize(r.size)}</span>
               </div>
             ))}
             {/* spread row */}
             <div className="flex items-center px-2.5 h-6 text-[11px] border-y border-zinc-800 bg-zinc-900/80 tabular-nums">
-              <span className="text-teal-300 font-semibold">{book.bids[0] ? fmtPrice(book.bids[0].price) : '—'}</span>
+              <span className="text-teal-300 font-semibold">{book.bids[0] ? fmtPrice(book.bids[0].price, priceStep) : '—'}</span>
               <span className="mx-auto text-zinc-500">
                 спред{' '}
-                <span className="text-zinc-300">{book.spread != null ? fmtPrice(book.spread) : '—'}</span>
+                <span className="text-zinc-300">{book.spread != null ? fmtPrice(book.spread, priceStep) : '—'}</span>
                 {book.spread != null && book.asks[0] && book.bids[0] ? (
                   <span className="text-zinc-600">
                     {' '}
@@ -425,13 +462,13 @@ export function TapeTab({ ticker }: Props) {
                   </span>
                 ) : null}
               </span>
-              <span className="text-red-300/90 font-semibold">{book.asks[0] ? fmtPrice(book.asks[0].price) : '—'}</span>
+              <span className="text-red-300/90 font-semibold">{book.asks[0] ? fmtPrice(book.asks[0].price, priceStep) : '—'}</span>
             </div>
             {/* bids: лучший сверху */}
             {book.bids.map((r) => (
               <div key={`b${r.price}`} className="relative flex items-center px-2.5 h-5 text-[11px] tabular-nums">
                 <div className="absolute inset-y-0 right-2.5 bg-teal-500/10" style={{ width: `${(r.size / maxDepthSize) * 55}%` }} aria-hidden />
-                <span className="relative w-20 text-teal-300/90">{fmtPrice(r.price)}</span>
+                <span className="relative w-20 text-teal-300/90">{fmtPrice(r.price, priceStep)}</span>
                 <span className="relative ml-auto text-zinc-400" title="Объём спроса">{fmtSize(r.size)}</span>
               </div>
             ))}
@@ -478,7 +515,7 @@ export function TapeTab({ ticker }: Props) {
                 >
                   {t.side === 'BUY' ? 'КУПЛЮ' : t.side === 'SELL' ? 'ПРОДАЖА' : '—'}
                 </Badge>
-                <span className={`ml-auto w-20 text-right ${t.side === 'SELL' ? 'text-red-200/90' : 'text-teal-200/90'}`}>{fmtPrice(t.price)}</span>
+                <span className={`ml-auto w-20 text-right ${t.side === 'SELL' ? 'text-red-200/90' : 'text-teal-200/90'}`}>{fmtPrice(t.price, priceStep)}</span>
                 <span className="text-zinc-400 w-16 text-right" title="Объём, штук">{fmtSize(t.size)}</span>
               </div>
             ))}
@@ -521,7 +558,7 @@ export function TapeTab({ ticker }: Props) {
                         return (
                           <tr key={o.symbol}>
                             <td className="text-teal-300/80">{o.type === 'CALL' ? o.symbol : (pair?.symbol ?? '—')}</td>
-                            <td className="text-right text-zinc-300">{fmtPrice(o.strike)}</td>
+                            <td className="text-right text-zinc-300">{fmtPrice(o.strike, priceStep)}</td>
                             <td className="text-right text-red-300/80">{o.type === 'PUT' ? o.symbol : (pair?.symbol ?? '—')}</td>
                           </tr>
                         )

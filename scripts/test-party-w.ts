@@ -23,10 +23,10 @@ import {
   isFinamTransientStatus,
   isFinamNetworkError,
   withFinamTransientRetry,
-} from '/home/z/my-project/moexlong/src/lib/finam'
-import { psiForColumn, computePsi, STRATEGY_FEATURE_NAMES } from '/home/z/my-project/moexlong/src/lib/ml/strategy'
+} from '../src/lib/finam'
+import { psiForColumn, computePsi, STRATEGY_FEATURE_NAMES } from '../src/lib/ml/strategy'
 
-const BASE = 'http://localhost:3000'
+const BASE = process.env.API_BASE ?? 'http://localhost:3000'
 
 let passCount = 0
 let skipCount = 0

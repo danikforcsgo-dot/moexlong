@@ -12,14 +12,14 @@
 //      corr.dispersion из /api/scan (1e-9).
 // Скрипт ничего не пишет в БД и не вызывает мутирующие операции (только
 // POST /api/scan — штатный маршрут терминала, кэш в памяти).
-import { db } from '/home/z/my-project/moexlong/src/lib/db'
-import { splitConfirmedBars } from '/home/z/my-project/moexlong/src/lib/data'
-import { vixPctRankTail, marketSmt, vixState, type MarketSmtPoint } from '/home/z/my-project/moexlong/src/lib/flow-structure'
-import { fetchFinamIndexCloses } from '/home/z/my-project/moexlong/src/lib/finam'
-import { allSymbols } from '/home/z/my-project/moexlong/src/lib/universes'
-import type { Bar } from '/home/z/my-project/moexlong/src/lib/types'
+import { db } from '../src/lib/db'
+import { splitConfirmedBars } from '../src/lib/data'
+import { vixPctRankTail, marketSmt, vixState, type MarketSmtPoint } from '../src/lib/flow-structure'
+import { fetchFinamIndexCloses } from '../src/lib/finam'
+import { allSymbols } from '../src/lib/universes'
+import type { Bar } from '../src/lib/types'
 
-const BASE = 'http://localhost:3000'
+const BASE = process.env.API_BASE ?? 'http://localhost:3000'
 
 let passCount = 0
 let skipCount = 0

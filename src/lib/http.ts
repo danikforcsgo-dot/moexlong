@@ -99,7 +99,7 @@ function httpsRequest(
         // workaround requires the explicit INSECURE_TLS=1 opt-in (legacy
         // MOEX_INSECURE_TLS name still honored). The Russian Trusted CA
         // bundle is appended so T-Bank's national-CA chain validates.
-        rejectUnauthorized: process.env.INSECURE_TLS === '1' || process.env.MOEX_INSECURE_TLS === '1',
+        rejectUnauthorized: !(process.env.INSECURE_TLS === '1' || process.env.MOEX_INSECURE_TLS === '1'),
         ...(httpsCaOption() ? { ca: httpsCaOption() } : {}),
         timeout: timeoutMs,
         headers: {
@@ -115,11 +115,21 @@ function httpsRequest(
         const status = res.statusCode ?? 0
         const chunks: Buffer[] = []
         let size = 0
+        let oversized = false
         res.on('data', (c: Buffer) => {
+          if (oversized) return
           size += c.length
-          if (size <= MAX_RESPONSE_BYTES) chunks.push(c)
+          if (size > MAX_RESPONSE_BYTES) {
+            // не копим и не отдаём обрезанный JSON: рвём поток и честно падаем
+            oversized = true
+            res.destroy(new Error(`response body exceeds ${MAX_RESPONSE_BYTES} bytes`))
+            return
+          }
+          chunks.push(c)
         })
-        res.on('end', () => resolve({ status, text: Buffer.concat(chunks).toString('utf8') }))
+        res.on('end', () => {
+          if (!oversized) resolve({ status, text: Buffer.concat(chunks).toString('utf8') })
+        })
         // аудит 2-b: обрыв сокета после заголовков эмитится как error на
         // IncomingMessage — без обработчика промис висел бы навсегда
         res.on('error', reject)
@@ -142,13 +152,42 @@ function httpsPost(url: string, body: string, extra: ExtraHeaders | undefined, t
   return httpsRequest(url, 'POST', body, extra, timeoutMs)
 }
 
+/** Чтение тела fetch() с тем же лимитом MAX_RESPONSE_BYTES, что и в https-фолбэке:
+ *  превышение рвёт поток и бросает ошибку вместо тихого обрезания/переполнения. */
+async function readFetchTextLimited(res: Response): Promise<string> {
+  if (!res.body) return ''
+  const reader = res.body.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (!value) continue
+      size += value.byteLength
+      if (size > MAX_RESPONSE_BYTES) {
+        await reader.cancel().catch(() => {})
+        throw new Error(`response body exceeds ${MAX_RESPONSE_BYTES} bytes`)
+      }
+      chunks.push(value)
+    }
+  } finally {
+    try {
+      reader.releaseLock()
+    } catch {
+      // поток уже закрыт/отменён
+    }
+  }
+  return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8')
+}
+
 export async function fetchText(url: string, timeoutMs = 15000, extra?: ExtraHeaders): Promise<HttpResult> {
   try {
     const res = await fetch(url, {
       signal: AbortSignal.timeout(timeoutMs),
       headers: { 'User-Agent': '4CEngineWeb/1.0', Accept: 'application/json', ...extra },
     })
-    return { status: res.status, text: await res.text() }
+    return { status: res.status, text: await readFetchTextLimited(res) }
   } catch (err) {
     if (!isTlsError(err)) throw err
     // fall through to https fallback
@@ -178,7 +217,7 @@ export async function fetchTextPost(
       },
       body,
     })
-    return { status: res.status, text: await res.text() }
+    return { status: res.status, text: await readFetchTextLimited(res) }
   } catch (err) {
     if (!isTlsError(err)) throw err
   }

@@ -231,18 +231,36 @@ function NumField({
   step?: number
   hint?: string
 }) {
+  // raw-буфер ввода (как NumRow в param-row): без него Number('')=0
+  // клампился к min на каждом стирании символа и поле нельзя было перенабрать
+  const [raw, setRaw] = useState<string | null>(null)
   return (
     <label className="flex flex-col gap-0.5" title={hint}>
       <span className="text-[10px] text-zinc-500 leading-tight">{label}</span>
       <input
         type="number"
-        value={Number.isFinite(value) ? value : 0}
+        value={raw ?? (Number.isFinite(value) ? value : 0)}
         min={min}
         max={max}
         step={step}
         onChange={(e) => {
-          const v = Number(e.target.value)
-          if (Number.isFinite(v)) onChange(Math.min(max, Math.max(min, v)))
+          const next = e.target.value
+          setRaw(next)
+          const v = Number(next)
+          // коммитим сразу, как только введённое число в допустимом диапазоне
+          if (next.trim() !== '' && Number.isFinite(v) && v >= min && v <= max) onChange(v)
+        }}
+        onBlur={() => {
+          if (raw !== null) {
+            if (raw.trim() !== '') {
+              const v = Number(raw)
+              if (Number.isFinite(v)) onChange(Math.min(max, Math.max(min, v)))
+            }
+            setRaw(null)
+          }
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
         }}
         className="h-9 w-full rounded-md border border-zinc-800 bg-zinc-900 px-2 text-[12px] tabular-nums text-zinc-200 focus:outline-none focus:border-teal-700"
       />
@@ -347,6 +365,9 @@ export function InvestTab({ onPickSymbol, onResult }: Props) {
 
   const s = data?.stats
   const meta = data?.meta
+  // параметры, которыми РЕАЛЬНО посчитан показанный результат (для подписей
+  // «пора усреднять», фильтров и футера) — не текущие значения формы
+  const rp = data?.params ?? params
 
   const tradesCsv = () => {
     if (!data) return
@@ -385,6 +406,7 @@ export function InvestTab({ onPickSymbol, onResult }: Props) {
             variant="outline"
             size="sm"
             title={p.hint}
+            disabled={loading}
             className="h-8 px-2.5 text-[11px] border-zinc-800 bg-zinc-900 hover:bg-zinc-800"
             onClick={() => {
               setParams({ ...p.params })
@@ -515,8 +537,8 @@ export function InvestTab({ onPickSymbol, onResult }: Props) {
                           <span className="text-amber-300">уже в портфеле</span>
                         ) : (
                           <>
-                            {params.filterBasket && <span className={sg.basketOk ? 'text-teal-300' : 'text-rose-300'}>корзина{sg.basketOk ? '✓' : '✗'}</span>}
-                            {params.filterSymbol && <span className={`ml-1 ${sg.symOk ? 'text-teal-300' : 'text-rose-300'}`}>SMA20{sg.symOk ? '✓' : '✗'}</span>}
+                            {rp.filterBasket && <span className={sg.basketOk ? 'text-teal-300' : 'text-rose-300'}>корзина{sg.basketOk ? '✓' : '✗'}</span>}
+                            {rp.filterSymbol && <span className={`ml-1 ${sg.symOk ? 'text-teal-300' : 'text-rose-300'}`}>SMA20{sg.symOk ? '✓' : '✗'}</span>}
                           </>
                         )}
                       </td>
@@ -532,7 +554,7 @@ export function InvestTab({ onPickSymbol, onResult }: Props) {
             <div className="text-[11px] text-amber-300 font-medium mb-1">Где усреднить — позиции ниже порога</div>
             {data.avgSignals.length === 0 ? (
               <p className="text-[10px] text-zinc-500">
-                Сейчас ни одна позиция системы не ниже порога усреднения ({params.avgStepPct}% от средней) — или лимит доливок исчерпан.
+                Сейчас ни одна позиция системы не ниже порога усреднения ({rp.avgStepPct}% от средней) — или лимит доливок исчерпан.
               </p>
             ) : (
               <table className="w-full text-[11px]">
@@ -626,7 +648,7 @@ export function InvestTab({ onPickSymbol, onResult }: Props) {
             <tbody>
               {myPositions.map((mp) => {
                 const lc = closeBySymbol.get(mp.symbolId)
-                const trig = mp.avgPrice * (1 - params.avgStepPct / 100)
+                const trig = mp.avgPrice * (1 - rp.avgStepPct / 100)
                 const now = lc ? lc.close <= trig : false
                 const chg = lc ? (lc.close / mp.avgPrice - 1) * 100 : null
                 return (
@@ -637,7 +659,7 @@ export function InvestTab({ onPickSymbol, onResult }: Props) {
                     <td className={`py-1 pr-1.5 text-right tabular-nums ${chg != null && chg < 0 ? 'text-rose-300' : 'text-teal-300'}`}>{chg != null ? fmtPct(chg) : '—'}</td>
                     <td className="py-1 pr-1.5 text-right tabular-nums text-zinc-500">триггер {fmtPrice(trig)}</td>
                     <td className="py-1 pr-1.5 text-right">
-                      {now ? <span className="text-amber-300 font-medium">пора усреднять ≈{fmtRub((params.capital * params.tranchePct) / 100)}</span> : <span className="text-zinc-600">ждать</span>}
+                      {now ? <span className="text-amber-300 font-medium">пора усреднять ≈{fmtRub((rp.capital * rp.tranchePct) / 100)}</span> : <span className="text-zinc-600">ждать</span>}
                     </td>
                     <td className="py-1 text-right">
                       <button
@@ -750,7 +772,7 @@ export function InvestTab({ onPickSymbol, onResult }: Props) {
       {meta && (
         <p className="text-[9px] text-zinc-600 leading-snug border-t border-zinc-800/60 pt-2">
           Бэктест: {fmtDate(meta.fromMs)}–{fmtDate(meta.toMs)}, {meta.symbols} бумаг замороженной вселенной, {meta.tradingDays} торговых дней,
-          комиссия {params.commBps} bp с каждой стороны, дивиденды за вычетом НДФЛ {params.divTaxPct}% ({meta.divsMatched} событий, из них
+          комиссия {rp.commBps} bp с каждой стороны, дивиденды за вычетом НДФЛ {rp.divTaxPct}% ({meta.divsMatched} событий, из них
           нормализовано под сплиты {meta.divsAdjusted}). Без стоп-лосса: закрытые сделки почти всегда «в плюс» — убытки копятся в открытых
           позициях, следите за просадкой и «портфелем сейчас». Прошлые результаты не гарантируют будущих. Не является инвестиционной рекомендацией.
         </p>

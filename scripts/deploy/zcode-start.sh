@@ -23,8 +23,11 @@ if [ ! -s "$APP_DB_FILE" ] && [ -s "db/custom.db.gz" ]; then
 fi
 
 # Russian Trusted CA (MinTsifry) for Finam/T-Bank TLS — public cert, committed
-# upstream; harmless when no provider tokens are configured.
-export NODE_EXTRA_CA_CERTS="$PWD/certs/russian-trusted-ca.pem"
+# upstream; guard: if the bundle is absent (gitignored locally), don't point
+# NODE_EXTRA_CA_CERTS at a missing file
+if [ -f "$PWD/certs/russian-trusted-ca.pem" ]; then
+  export NODE_EXTRA_CA_CERTS="$PWD/certs/russian-trusted-ca.pem"
+fi
 
 # Next.js standalone server entry.
 exec node server.js

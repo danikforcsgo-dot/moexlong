@@ -84,6 +84,12 @@ export interface MlSymbolState {
   taughtCount: number
   lastWinner: ModelKind | null
   lastTeacher: '10m' | 'clv' | null
+  // Последнее состояние волн/ленты (опционально — старые состояния без полей
+  // мигрируют лениво): повторный вызов без нового бара больше не теряет
+  // текущие волны и lastFlat в снимке
+  lastFlat?: { price: number | null; cvd: number | null } | null
+  lastForming?: { x: number | null; y: number | null }
+  lastKind?: number | null
 }
 
 function freshState(): MlSymbolState {
@@ -118,7 +124,24 @@ async function loadMlState(symbolId: string): Promise<MlSymbolState> {
     const row = await db.mlState.findUnique({ where: { id: `${symbolId}|1D|ml` } })
     if (row) {
       const parsed = JSON.parse(row.state) as MlSymbolState
-      if (parsed && parsed.v === ML_STATE_VERSION && typeof parsed.lastBar === 'number') {
+      // Полная проверка формы: синтаксически валидный JSON с тем же v, но без
+      // обязательных подобъектов (brain/logit/calib/net/waves/ltf) ронял
+      // каждый doRun → постоянный 500. Повреждённое состояние → freshState.
+      const shapeOk =
+        parsed &&
+        parsed.v === ML_STATE_VERSION &&
+        typeof parsed.lastBar === 'number' &&
+        parsed.ltf?.stud &&
+        parsed.logit &&
+        Array.isArray(parsed.logit.theta) &&
+        parsed.calib &&
+        Array.isArray(parsed.calib.theta) &&
+        parsed.net &&
+        Array.isArray(parsed.net.theta) &&
+        parsed.brain &&
+        parsed.waves &&
+        Array.isArray(parsed.cvdSeries)
+      if (shapeOk) {
         // миграция старых состояний: поле expertRecent brain-миксера появилось
         // позже (recency + softmax, паттерн ML Adaptive DMI) — пустое окно,
         // миксер стартует на чистом байесовском доверии
@@ -213,7 +236,15 @@ async function doRun(symbolId: string): Promise<MlSnapshot> {
   const ltfConfirmed = splitConfirmedBars(ltfRaw.bars, '10m').confirmed
   if (confirmed.length < 30) {
     // недостаточно данных для осмысленного обучения — отдаём снимок как есть
-    return snapshotFor(symbolId, st, confirmed, null, { x: null, y: null }, null, mriLite(symbolId, confirmed))
+    return snapshotFor(
+      symbolId,
+      st,
+      confirmed,
+      st.lastFlat ?? null,
+      st.lastForming ?? { x: null, y: null },
+      st.lastKind ?? null,
+      mriLite(symbolId, confirmed),
+    )
   }
 
   // Лог-шаги всей 10m-серии (ln c/c[1], как logStep оригинала).
@@ -261,7 +292,7 @@ async function doRun(symbolId: string): Promise<MlSnapshot> {
   }
 
   let lastFlat: { price: number | null; cvd: number | null } | null = null
-  let lastForming: { x: number | null; y: number | null } = { x: null, y: null }
+  let lastForming: { x: number | null; y: number | null } | null = null
   let lastKind: number | null = null
 
   for (let i = startIdx; i < confirmed.length; i++) {
@@ -313,11 +344,19 @@ async function doRun(symbolId: string): Promise<MlSnapshot> {
         st.ltf.stud.rows.push(...ltfRows)
         if (st.ltf.stud.rows.length > 2000) st.ltf.stud.rows.splice(0, st.ltf.stud.rows.length - 2000)
         if (st.ltf.stud.rows.length >= LTF_IDENTIFY_ROWS) {
-          const [th, inf] = laplaceBatch(st.ltf.stud.rows, st.ltf.stud.theta, st.ltf.stud.info, { ridge: 1e-6 })
-          st.ltf.stud.theta = th
-          st.ltf.stud.info = inf
-          st.ltf.stud.valid = true
-          st.ltf.stud.rows = [] // после первой идентификации — только Laplace (порядок оригинала)
+          // первичная идентификация — от нулевой априорной информации (Q=0)
+          const zeroInfo = new Array<number>(15).fill(0)
+          const [th, inf, ok] = laplaceBatch(st.ltf.stud.rows, st.ltf.stud.theta, zeroInfo, { ridge: 1e-6 })
+          if (ok) {
+            st.ltf.stud.theta = th
+            st.ltf.stud.info = inf
+            st.ltf.stud.valid = true
+            st.ltf.stud.rows = [] // после первой идентификации — только Laplace (порядок оригинала)
+          } else {
+            // строк ещё недостаточно для положительно определённого гессиана —
+            // оставляем накопление и попробуем на следующем дне
+            st.ltf.stud.rows.splice(0, st.ltf.stud.rows.length - 2000)
+          }
         }
       } else {
         for (const row of ltfRows) teachStudent(st.ltf.stud, row, st.ltf.dayCount)
@@ -383,6 +422,9 @@ async function doRun(symbolId: string): Promise<MlSnapshot> {
     lastFlat = { price: w.flatPrice, cvd: w.flatCvd }
     lastForming = { x: w.formingX, y: w.formingY }
     lastKind = w.flatPrice !== null && w.flatCvd !== null ? kindOf(w.flatPrice, w.flatCvd) : null
+    st.lastFlat = lastFlat
+    st.lastForming = lastForming
+    st.lastKind = lastKind
 
     // ── 4. Brain ──
     const inStep = w.flatPrice !== null ? tanhSafe(w.flatPrice) : NaN
@@ -436,7 +478,15 @@ async function doRun(symbolId: string): Promise<MlSnapshot> {
   } catch (e) {
     console.error('[ml] saveMlState failed — обучение не переживёт рестарт', e)
   }
-  return snapshotFor(symbolId, st, confirmed, lastFlat, lastForming, lastKind, mriLite(symbolId, confirmed))
+  return snapshotFor(
+    symbolId,
+    st,
+    confirmed,
+    lastFlat ?? st.lastFlat ?? null,
+    lastForming ?? st.lastForming ?? { x: null, y: null },
+    lastKind ?? st.lastKind ?? null,
+    mriLite(symbolId, confirmed),
+  )
 }
 
 function snapshotFor(

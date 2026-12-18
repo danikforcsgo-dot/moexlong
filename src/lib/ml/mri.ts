@@ -191,8 +191,6 @@ export function mriLite(symbolKey: string, confirmed: Bar[]): MriOut {
     if (p.fTwin) rowsAll.push({ x: [1, ...p.fTwin], y: 0 })
   }
   if (rowsAll.length < MIN_ROWS) return invalid
-  const { theta, ok } = fitLogistic(rowsAll)
-  if (!ok) return invalid
 
   // честная оценка силы разделения: holdout по времени с эмбарго (аудит 2-a #4).
   // Окна соседних пар перекрываются на 60 из 64 баров — прежний interleave
@@ -231,6 +229,17 @@ export function mriLite(symbolKey: string, confirmed: Bar[]): MriOut {
   const lastWindow = steps.slice(last - win + 1, last + 1)
   const f = windowFeatures(lastWindow)
   if (!f) return invalid
+
+  // Финальная модель для прогноза последнего окна обучается БЕЗ окон,
+  // перекрывающихся с ним (эмбарго ≥ WIN баров = EMBARGO_PAIRS пар): прежний
+  // fitLogistic(rowsAll) включал само последнее окно и его перекрытия с y=1 —
+  // модель частично «узнавала» ответ, pReal/M были завышены (in-sample).
+  const finalTrainEnd = Math.max(0, pairs.length - EMBARGO_PAIRS)
+  const rowsTrain = toRows(pairs.slice(0, finalTrainEnd))
+  if (rowsTrain.length < MIN_ROWS) return invalid
+  const { theta, ok } = fitLogistic(rowsTrain)
+  if (!ok) return invalid
+
   const xf = [1, ...f] // перехват на месте 0 — как в обучающих строках
   const pReal = predict(theta, xf)
   const m = clip(pReal / Math.max(1 - pReal, 0.05), 0.1, 10)
@@ -239,7 +248,7 @@ export function mriLite(symbolKey: string, confirmed: Bar[]): MriOut {
     m: Number.isFinite(m) ? m : null,
     pReal: Number.isFinite(pReal) ? pReal : null,
     acc: acc !== null && Number.isFinite(acc) ? acc : null,
-    rows: rowsAll.length,
+    rows: rowsTrain.length,
     win,
   }
 }

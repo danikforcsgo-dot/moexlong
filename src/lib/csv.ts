@@ -12,7 +12,11 @@ export function csvEscape(v: CsvCell): string {
     // NaN/Infinity — честный прочерк, а не мусорная строка в файле
     return Number.isFinite(v) ? String(v) : ''
   }
-  const s = v
+  let s = v
+  // CSV/формульная инъекция (Excel): строки, начинающиеся с = + - @ (или
+  // таба/CR), нейтрализуем апострофом; чистые числа (−5, +1.5, 1e-3) не трогаем
+  const numeric = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/
+  if (/^[=+\-@\t\r]/.test(s) && !numeric.test(s)) s = `'${s}`
   if (/[",;\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`
   return s
 }

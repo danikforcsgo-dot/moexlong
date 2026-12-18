@@ -14,12 +14,12 @@
 //      flow.pairSpread (может быть честным null).
 // Скрипт ничего не пишет в БД и не вызывает мутирующие операции (только
 // штатные GET/POST маршруты терминала).
-import { db } from '/home/z/my-project/moexlong/src/lib/db'
-import { splitConfirmedBars } from '/home/z/my-project/moexlong/src/lib/data'
-import { ulcerState, pairSpreadState, liquidityPerPctMove } from '/home/z/my-project/moexlong/src/lib/flow-structure'
-import type { Bar } from '/home/z/my-project/moexlong/src/lib/types'
+import { db } from '../src/lib/db'
+import { splitConfirmedBars } from '../src/lib/data'
+import { ulcerState, pairSpreadState, liquidityPerPctMove } from '../src/lib/flow-structure'
+import type { Bar } from '../src/lib/types'
 
-const BASE = 'http://localhost:3000'
+const BASE = process.env.API_BASE ?? 'http://localhost:3000'
 const DAY_MS = 86_400_000
 
 let passCount = 0

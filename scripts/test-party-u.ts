@@ -9,10 +9,10 @@
 //   U3 живые API: /api/fundamentals, /api/earnings, /api/orderbook —
 //      структура контрактов; /api/analysis attrReal — SKIP при недоступности
 //      (честный SKIP, не FAIL).
-import { aggregateBars } from '/home/z/my-project/moexlong/src/lib/data'
-import { buildProfile } from '/home/z/my-project/moexlong/src/lib/engine'
-import { DEFAULT_PARAMS, type Bar, type EngineParams } from '/home/z/my-project/moexlong/src/lib/types'
-import { db } from '/home/z/my-project/moexlong/src/lib/db'
+import { aggregateBars } from '../src/lib/data'
+import { buildProfile } from '../src/lib/engine'
+import { DEFAULT_PARAMS, type Bar, type EngineParams } from '../src/lib/types'
+import { db } from '../src/lib/db'
 
 let pass = 0
 let fail = 0
@@ -31,7 +31,7 @@ function skip(name: string, why: string): void {
   console.log(`  ⏭ SKIP ${name} — ${why}`)
 }
 
-const BASE = 'http://localhost:3000'
+const BASE = process.env.API_BASE ?? 'http://localhost:3000'
 
 /* ───────────── U1: aggregateBars + buildProfile real attribution ───────────── */
 

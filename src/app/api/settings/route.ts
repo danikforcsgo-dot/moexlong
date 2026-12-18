@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { loadSettings, saveSettings } from '@/lib/server/settings'
-import { mutatingGuardWithLimit } from '@/lib/server/api-guard'
+import { mutatingGuardWithLimit, readJsonBody, readRateLimit } from '@/lib/server/api-guard'
 
 export const dynamic = 'force-dynamic'
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const limited = readRateLimit(req)
+  if (limited) return limited
   try {
     const s = await loadSettings()
     return NextResponse.json(s)
@@ -18,7 +20,11 @@ export async function PUT(req: NextRequest) {
   const guarded = mutatingGuardWithLimit(req, 'settings', 30)
   if (guarded) return guarded
   try {
-    const body = (await req.json().catch(() => ({}))) as { engine?: unknown; ui?: unknown }
+    const parsed = await readJsonBody(req)
+    if (!parsed.ok) {
+      return NextResponse.json({ error: 'Некорректный JSON: ожидался объект' }, { status: 400 })
+    }
+    const body = parsed.body as { engine?: unknown; ui?: unknown }
     // durability guard (consilium 2-d #1): sanitizeParams({}) returns full
     // DEFAULT_PARAMS, so an empty/missing payload would overwrite BOTH the
     // saved DB row AND the durable backup with factory defaults — one stray
@@ -48,7 +54,10 @@ export async function PUT(req: NextRequest) {
     if (Object.keys(uiObj).length === 0) {
       return NextResponse.json({ error: 'Пустой объект ui недопустим' }, { status: 400 })
     }
-    const s = await saveSettings(body.engine, body.ui)
+    // Частичный payload (например, {engine:{profLb:500}}) раньше затирал
+    // остальные сохранённые поля дефолтами: мержим поверх текущих настроек.
+    const current = await loadSettings()
+    const s = await saveSettings({ ...current.engine, ...engineObj }, { ...current.ui, ...uiObj })
     return NextResponse.json(s)
   } catch (e) {
     console.error('[settings]', e)

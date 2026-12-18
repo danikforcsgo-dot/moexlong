@@ -786,7 +786,6 @@ export async function selectSpreadPartner(
     const { db } = await import('@/lib/db')
     const closes = new Map<string, { t: number; c: number }[]>()
     for (const s of allSymbols()) {
-      if (s.symbolId === targetSymbolId) continue
       try {
         const rows = await db.candle.findMany({
           where: { symbolId: `${s.symbolId}@1D` },
@@ -814,6 +813,9 @@ export async function selectSpreadPartner(
   }
   let best: { symbolId: string; ticker: string; corr: number } | null = null
   for (const [id, ser] of spreadPartnerCache.closes) {
+    // цель исключается ЗДЕСЬ: кэш общий для всех тикеров, и исключение только
+    // при сборке кэша позволяло следующему тикеру выбрать... самого себя (corr=1)
+    if (id === targetSymbolId) continue
     const rets = new Map<number, number>()
     for (let i = 1; i < ser.length; i++) {
       const pc = ser[i - 1].c

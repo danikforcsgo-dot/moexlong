@@ -2,10 +2,12 @@
 // Проверяет: O1 Zweig Breadth Thrust (юнит-тесты детектора на синтетике),
 // O2 авто-Фибо (независимая пересборка ноги по своим пивотам на реальных барах
 // из БД + инварианты уровней/касаний), сквозная сверка с /api/scan и /api/analysis.
-import { db } from '/home/z/my-project/moexlong/src/lib/db'
-import { splitConfirmedBars } from '/home/z/my-project/moexlong/src/lib/data'
-import { fibState, breadthThrust } from '/home/z/my-project/moexlong/src/lib/flow-structure'
-import type { Bar } from '/home/z/my-project/moexlong/src/lib/types'
+import { db } from '../src/lib/db'
+import { splitConfirmedBars } from '../src/lib/data'
+import { fibState, breadthThrust } from '../src/lib/flow-structure'
+import type { Bar } from '../src/lib/types'
+
+const BASE = process.env.API_BASE ?? 'http://localhost:3000'
 
 async function loadConfirmed1D(symbolId: string, take = 1000): Promise<Bar[]> {
   const rows = await db.candle.findMany({
@@ -113,7 +115,7 @@ async function main() {
 
   // ── сквозная сверка с API: scan breadth thrust + analysis flow.fib ──
   try {
-    const res = await fetch('http://localhost:3000/api/scan', {
+    const res = await fetch(`${BASE}/api/scan`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ force: true }),
@@ -137,7 +139,7 @@ async function main() {
     console.log(`[API] scan недоступен: ${(e as Error).message}`)
   }
   try {
-    const res = await fetch('http://localhost:3000/api/analysis', {
+    const res = await fetch(`${BASE}/api/analysis`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ symbolId: 'moex:SBER', interval: '1D', limit: 400 }),

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { findSymbol } from '@/lib/universes'
 import { ensureWatchlistDefaults } from '@/lib/server/settings'
-import { mutatingGuardWithLimit, readRateLimit } from '@/lib/server/api-guard'
+import { mutatingGuardWithLimit, readJsonBody, readRateLimit } from '@/lib/server/api-guard'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,8 +25,10 @@ export async function POST(req: NextRequest) {
   const guarded = mutatingGuardWithLimit(req, 'watchlist', 60)
   if (guarded) return guarded
   try {
-    const body = (await req.json().catch(() => ({}))) as { symbolId?: string }
-    const symbolId = body.symbolId ?? ''
+    const parsed = await readJsonBody(req)
+    if (!parsed.ok) return NextResponse.json({ error: 'Некорректный JSON: ожидался объект' }, { status: 400 })
+    const body = parsed.body as { symbolId?: unknown }
+    const symbolId = typeof body.symbolId === 'string' ? body.symbolId : ''
     if (!findSymbol(symbolId)) return NextResponse.json({ error: 'Unknown symbol' }, { status: 400 })
     await db.watchItem.upsert({
       where: { symbolId },
