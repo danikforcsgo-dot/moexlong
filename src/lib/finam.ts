@@ -544,9 +544,11 @@ export async function fetchFinamCandles(ticker: string, interval: string): Promi
   // is LATER — no point requesting years the feed does not have) to now.
   // CAL_FACTOR — календарный запас на торговые часы/выходные: 2000 баров 10m
   // при 12.5 календарных днях (старый 0.9) физически не набирались; 1h с 1.75
-  // давал ~900–1200 баров вместо 2000. 10m → ~60 дней, 1h → ~290 дней.
+  // давал ~900–1200 баров вместо 2000. Живой замер Finam (2026-12-18): 3.5/4.5
+  // давали 4183/5231 бара — с запасом под 2000, но лишние чанки и 429-ретраи;
+  // 2.1/2.2 дают ~2500 баров (2000 + запас) при меньшем расходе квоты.
   const nowMs = Date.now()
-  const CAL_FACTOR: Record<MoexInterval, number> = { '1D': 1.4, '1h': 3.5, '10m': 4.5 }
+  const CAL_FACTOR: Record<MoexInterval, number> = { '1D': 1.4, '1h': 2.1, '10m': 2.2 }
   const barMs = iv === '10m' ? 600_000 : iv === '1h' ? 3_600_000 : 86_400_000
   const targetSpanMs = TARGET_BARS[iv] * CAL_FACTOR[iv] * barMs
   const fromMs = Math.max(Date.parse(FINAM_HISTORY_START), nowMs - targetSpanMs)
