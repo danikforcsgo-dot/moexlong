@@ -1,14 +1,13 @@
 'use client'
 
-import { ChartCanvas, type ChartEarnings } from '@/components/chart/chart-canvas'
+import { ChartCanvas, type ChartEarnings, type ChartInvestMarker } from '@/components/chart/chart-canvas'
 import { DividendsTab } from '@/components/engine/dividends-tab'
-import { EventsTab } from '@/components/engine/events-tab'
 import { LevelsTab } from '@/components/engine/levels-tab'
-import { ScannerTab } from '@/components/engine/scanner-tab'
 import { SettingsTab } from '@/components/engine/settings-tab'
 import { SignalsTab } from '@/components/engine/signals-tab'
 import { TapeTab } from '@/components/engine/tape-tab'
 import { MlTab } from '@/components/engine/ml-tab'
+import { InvestTab } from '@/components/engine/invest-tab'
 import { SessionChip } from '@/components/engine/session-chip'
 import { SymbolPicker } from '@/components/engine/symbol-picker'
 import { fmtDivAmountRu, fmtRuDateIso, mskTodayIso, useDividends } from '@/components/engine/use-dividends'
@@ -30,11 +29,6 @@ import {
   AnalysisResult,
   EngineParams,
   EventOut,
-  ScanBreadth,
-  ScanCorrSummary,
-  ScanPanic,
-  ScanSmt,
-  ScanRow,
   SignalRow,
   SymbolInfo,
   UiPrefs,
@@ -46,14 +40,15 @@ import { fmtPct, fmtPrice } from '@/lib/format'
 import { playSignalBeep } from '@/lib/sound'
 import { Activity, Download, RefreshCw, WifiOff } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { InvestResult } from '@/lib/invest/portfolio'
 
-type TabKey = 'levels' | 'scanner' | 'events' | 'signals' | 'tape' | 'ml' | 'divs' | 'settings'
+type TabKey = 'levels' | 'signals' | 'tape' | 'ml' | 'divs' | 'invest' | 'settings'
 
 // workspace persistence (localStorage): last ticker/interval/tab survive
 // page reloads and patch-time recompiles (settings durability report:
 // «настройки не сохраняются после обновлений и патчей»)
 const WS_KEY = '4c_workspace_v1'
-const WS_TABS: TabKey[] = ['levels', 'scanner', 'events', 'signals', 'tape', 'ml', 'divs', 'settings']
+const WS_TABS: TabKey[] = ['levels', 'signals', 'tape', 'ml', 'divs', 'invest', 'settings']
 
 interface QuoteLite {
   secid: string
@@ -159,19 +154,6 @@ export default function Home() {
   const [ui, setUi] = useState<UiPrefs>(DEFAULT_UI)
   const [result, setResult] = useState<AnalysisResult | null>(null)
   const [loading, setLoading] = useState(false)
-  const [scanRows, setScanRows] = useState<ScanRow[]>([])
-  // ширина рынка вселенной из последнего скана (партия L) — null до первого прогона
-  const [scanBreadth, setScanBreadth] = useState<ScanBreadth | null>(null)
-  // концентрация вселенной из последнего скана (партия Q1) — null до первого прогона
-  const [scanCorr, setScanCorr] = useState<ScanCorrSummary | null>(null)
-  // широта паники и рыночный SMT из последнего скана (партия V) — null до первого прогона
-  const [scanPanic, setScanPanic] = useState<ScanPanic | null>(null)
-  const [scanSmt, setScanSmt] = useState<ScanSmt | null>(null)
-  const [scanning, setScanning] = useState(false)
-  // did at least one scan actually complete, and how many watchlist tickers
-  // were skipped and why — drives the honest "why is the scan empty" state
-  const [scannedOnce, setScannedOnce] = useState(false)
-  const [scanSkipped, setScanSkipped] = useState<{ noData: number; synthetic: number } | null>(null)
   // ---- auto signal feed (buyer Mega Spike monitor, /api/signals) ----
   const [signals, setSignals] = useState<SignalRow[]>([])
   const [signalsLoading, setSignalsLoading] = useState(false)
@@ -189,19 +171,20 @@ export default function Home() {
   // toast left the trader staring at an unexplained blank screen during an
   // outage. Poll failures stay silent (they must not yank the UI).
   const [analysisError, setAnalysisError] = useState<string | null>(null)
-  // chart focus request from the events tab: { bar, seq } — seq forces a re-trigger
-  const [focus, setFocus] = useState<{ bar: number; seq: number } | null>(null)
   // persistent EngineEvent history (DB): events the current replay window no
   // longer reproduces — the chart draws them dimmed; rebuilt per result so the
   // bar indices always match the loaded candles
   const [historyEvents, setHistoryEvents] = useState<EventOut[]>([])
+  // расчёт инвест-системы (вкладка «Инвест» отдаёт его наверх):
+  // по нему на графике рисуются фактические покупки/продажи выбранной бумаги
+  const [investData, setInvestData] = useState<InvestResult | null>(null)
   // дивидендный фид выбранной бумаги: маркеры на графике + бейдж отсечки в шапке
   const dividendFeed = useDividends(symbolId)
   const analysisAbortRef = useRef<AbortController | null>(null)
   const pollAbortRef = useRef<AbortController | null>(null)
   // monotonic analysis-request sequence: the background poll is NOT aborted by
   // a user request (separate abort refs), so a late poll response must never
-  // paint stale data over a newer request (same pattern as scanSeqRef below)
+  // paint stale data over a newer request (last-analysis-wins sequence guard)
   const analysisSeqRef = useRef(0)
   // quote single-flight: a degraded network lets 10s polls overlap and the
   // stale response would paint an old price last
@@ -212,14 +195,12 @@ export default function Home() {
   // the poll request is NOT aborted by the user-request path (audit F: stale
   // poll overwrote the chart with the previous ticker's data for up to 30s)
   const symbolIntervalRef = useRef({ symbolId, interval })
-  // sequence guards for overlapping scanner/watchlist responses (audit F:
-  // last-response-wins could drop a newer toggle/scan)
-  const scanSeqRef = useRef(0)
+  // sequence guard for overlapping watchlist responses (audit F:
+  // last-response-wins could drop a newer toggle)
   const watchSeqRef = useRef(0)
   // watchlist toggle single-flight: rapid star clicks must not stack
   // parallel POST/DELETE requests
   const watchBusyRef = useRef(false)
-  const scanAutoRef = useRef(false)
   // ---- settings durability refs ----
   // armed ONLY after the boot GET applied the server's saved settings. Auto-
   // save and dialog Save must never run from the in-memory DEFAULTS: a failed
@@ -391,6 +372,45 @@ export default function Home() {
   // чужие маркеры на график не попадают (эквивалент «сброса в null перед
   // загрузкой», но на уровне рендера — срабатывает раньше любого эффекта)
   const chartEarnings = earnings && sym && earnings.ticker === sym.ticker ? earnings.events : undefined
+
+  // ---- маркеры инвест-системы на графике: где мы покупали/усредняли/продавали ----
+  // Источник — расчёт вкладки «Инвест» (setInvestData через onResult). Для
+  // ТЕКУЩЕЙ бумаги собираем вход (залитый teal), доливки (контурный teal) и
+  // выходы (rose) с подписями. Пока вкладка не открыта / расчёт не готов —
+  // undefined: маркеров просто нет, график не ломается.
+  const investMarkers = useMemo<ChartInvestMarker[] | undefined>(() => {
+    if (!investData) return undefined
+    const out: ChartInvestMarker[] = []
+    for (const t of investData.trades) {
+      if (t.symbolId !== symbolId) continue
+      for (const b of t.buys ?? []) {
+        out.push({
+          time: b.t,
+          kind: b.kind,
+          price: b.price,
+          label: b.kind === 'entry' ? 'Покупка' : `Долив ${b.addNo}`,
+        })
+      }
+      out.push({
+        time: t.exitTime,
+        kind: 'exit',
+        price: t.exitPrice,
+        label: t.exitReason === 'tp' ? 'Продажа · тейк' : 'Продажа · время',
+      })
+    }
+    for (const h of investData.holdings) {
+      if (h.symbolId !== symbolId) continue
+      for (const b of h.buys ?? []) {
+        out.push({
+          time: b.t,
+          kind: b.kind,
+          price: b.price,
+          label: b.kind === 'entry' ? 'Покупка' : `Долив ${b.addNo}`,
+        })
+      }
+    }
+    return out.length > 0 ? out.sort((a, b) => a.time - b.time) : undefined
+  }, [investData, symbolId])
 
   // ---- market benchmark: IMOEX index (60s poll; benchmark moves slower than tick quotes) ----
   useEffect(() => {
@@ -662,7 +682,7 @@ export default function Home() {
         if (controller.signal.aborted) return
         // a newer analysis request started — this response is stale, drop it
         // (the poll is not aborted by user requests, so abort checks alone
-        // cannot close the poll-vs-user race; scanSeqRef pattern)
+        // cannot close the poll-vs-user race; analysisSeqRef sequence guard)
         if (analysisSeqRef.current !== mySeq) return
         if (!opts?.poll) setAnalysisError(null)
         const next = data as AnalysisResult
@@ -876,61 +896,6 @@ export default function Home() {
     setDirty(true)
   }, [])
 
-  // ---- scanner ----
-  // force:true (ручная кнопка Scan) обходит серверный TTL-кэш — трейдер всегда
-  // может получить свежий прогон; автоскан и авто-открытие вкладки идут без
-  // force и делят кэш (30с TTL < 60с интервала автоскана)
-  const runScan = useCallback(async (opts?: { silent?: boolean; force?: boolean }) => {
-    const seq = ++scanSeqRef.current
-    setScanning(true)
-    try {
-      const data = await fetchJsonSafe<{
-        rows?: ScanRow[]
-        breadth?: ScanBreadth | null
-        corr?: ScanCorrSummary | null
-        panic?: ScanPanic | null
-        smt?: ScanSmt | null
-        skipped?: { noData: number; synthetic: number }
-      }>('/api/scan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ interval, params: paramsRef.current, force: opts?.force === true }),
-        // a cold 1h scan of the full watchlist is slow — generous timeout with
-        // THREE retries: a dev-server restart mid-request (empty body) or a
-        // gateway 502 during a short event-loop stall now heals itself; 3
-        // retries × 1.5/3/4.5s backoff ≈ tolerates a ~10s upstream freeze
-        timeoutMs: 180_000,
-        retries: 3,
-        retryDelayMs: 1500,
-      })
-      // only the LATEST scan may paint the table (audit F: overlapping scans)
-      if (seq !== scanSeqRef.current) return
-      // non-OK / empty / broken bodies already throw a Russian-language ApiError
-      // from fetchJsonSafe (server {error} bodies are surfaced as-is)
-      setScanRows(data.rows ?? [])
-      setScanBreadth(data.breadth ?? null)
-      setScanCorr(data.corr ?? null)
-      setScanPanic(data.panic ?? null)
-      setScanSmt(data.smt ?? null)
-      setScanSkipped(
-        data.skipped && typeof data.skipped === 'object'
-          ? { noData: Number(data.skipped.noData) || 0, synthetic: Number(data.skipped.synthetic) || 0 }
-          : null,
-      )
-      setScannedOnce(true)
-    } catch (e) {
-      // an abandoned scan must not toast over the active one; silent=true
-      // (auto-scan timers) never toasts — no toast spam while the server is down
-      if (seq === scanSeqRef.current && !opts?.silent) {
-        toast({ title: 'Ошибка сканера', description: e instanceof Error ? e.message : '', variant: 'destructive' })
-      }
-    } finally {
-      // a late response of an ABANDONED scan must not release the spinner of
-      // the active one — the payload above is already seq-guarded
-      if (seq === scanSeqRef.current) setScanning(false)
-    }
-  }, [interval, toast])
-
   const onTabChange = useCallback(
     (v: string) => {
       const next = v as TabKey
@@ -945,13 +910,8 @@ export default function Home() {
           setLastSeenAt(mxAll)
         }
       }
-      if (v === 'scanner' && scanRows.length === 0 && !scanAutoRef.current) {
-        scanAutoRef.current = true
-        // auto-initiated scan: no error toast (see runScan silent option)
-        void runScan({ silent: true })
-      }
     },
-    [scanRows.length, runScan, signals],
+    [signals],
   )
 
   // ---- signal toggles + row click ----
@@ -1013,11 +973,6 @@ export default function Home() {
   const onPickSignal = useCallback((id: string, iv: string) => {
     setSymbolId(id)
     setIntervalState(iv)
-  }, [])
-
-  // ---- events → chart: reveal + pulse the event bar on the canvas ----
-  const onFocusEvent = useCallback((bar: number) => {
-    setFocus((f) => ({ bar, seq: (f?.seq ?? 0) + 1 }))
   }, [])
 
   // unread signal count for the tab-badge dot (render-side)
@@ -1280,10 +1235,10 @@ export default function Home() {
               priceStep={sym?.priceStep ?? 0.01}
               profOffBars={params.profOff}
               profWBars={params.profW}
-              focus={focus}
               historyEvents={historyEvents}
               dividends={chartDividends}
               earnings={chartEarnings}
+              investMarkers={investMarkers}
               className="absolute inset-0"
             />
             {loading && !result && (
@@ -1346,10 +1301,8 @@ export default function Home() {
         <aside className="w-full lg:w-[400px] shrink-0 flex flex-col min-h-0 rounded-lg border border-zinc-800 bg-[#0d1117] overflow-hidden order-2 h-[480px] lg:h-auto" aria-label="Панель движка">
           <Tabs value={tab} onValueChange={onTabChange} className="flex flex-col min-h-0 h-full">
             <div className="shrink-0 px-2 pt-2">
-              <TabsList className="grid grid-cols-8 w-full bg-zinc-900 border border-zinc-800 h-8">
+              <TabsList className="grid grid-cols-7 w-full bg-zinc-900 border border-zinc-800 h-8">
                 <TabsTrigger value="levels" className="text-[11px] h-6 px-0.5 data-[state=active]:bg-zinc-800 data-[state=active]:text-teal-300">Levels</TabsTrigger>
-                <TabsTrigger value="scanner" className="text-[11px] h-6 px-0.5 data-[state=active]:bg-zinc-800 data-[state=active]:text-teal-300">Scan</TabsTrigger>
-                <TabsTrigger value="events" className="text-[11px] h-6 px-0.5 data-[state=active]:bg-zinc-800 data-[state=active]:text-teal-300">Events</TabsTrigger>
                 <TabsTrigger value="signals" className="text-[11px] h-6 px-0.5 data-[state=active]:bg-zinc-800 data-[state=active]:text-teal-300">
                   Сигналы
                   {sigUnread > 0 && (
@@ -1365,6 +1318,7 @@ export default function Home() {
                 <TabsTrigger value="tape" className="text-[11px] h-6 px-0.5 data-[state=active]:bg-zinc-800 data-[state=active]:text-teal-300">Стакан</TabsTrigger>
                 <TabsTrigger value="ml" className="text-[11px] h-6 px-0.5 data-[state=active]:bg-zinc-800 data-[state=active]:text-teal-300">ML</TabsTrigger>
                 <TabsTrigger value="divs" className="text-[11px] h-6 px-0.5 data-[state=active]:bg-zinc-800 data-[state=active]:text-amber-300">Дивы</TabsTrigger>
+                <TabsTrigger value="invest" className="text-[11px] h-6 px-0.5 data-[state=active]:bg-zinc-800 data-[state=active]:text-teal-300">Инвест</TabsTrigger>
                 <TabsTrigger value="settings" className="text-[11px] h-6 px-0.5 data-[state=active]:bg-zinc-800 data-[state=active]:text-teal-300">
                   Setup{dirty ? ' *' : ''}
                 </TabsTrigger>
@@ -1373,25 +1327,6 @@ export default function Home() {
             <div className="flex-1 min-h-0 p-2.5">
               <TabsContent value="levels" className="h-full min-h-0 mt-0">
                 <LevelsTab result={result} loading={loading} />
-              </TabsContent>
-              <TabsContent value="scanner" className="h-full min-h-0 mt-0">
-                <ScannerTab
-                  rows={scanRows}
-                  breadth={scanBreadth}
-                  corr={scanCorr}
-                  panic={scanPanic}
-                  smt={scanSmt}
-                  loading={scanning}
-                  onRefresh={runScan}
-                  watchlist={watchlist}
-                  onToggleWatch={toggleWatch}
-                  onPickSymbol={onSymbolChange}
-                  scanned={scannedOnce}
-                  skipped={scanSkipped}
-                />
-              </TabsContent>
-              <TabsContent value="events" className="h-full min-h-0 mt-0">
-                <EventsTab result={result} loading={loading} onFocusEvent={onFocusEvent} />
               </TabsContent>
               <TabsContent value="signals" className="h-full min-h-0 mt-0">
                 <SignalsTab
@@ -1414,6 +1349,9 @@ export default function Home() {
               </TabsContent>
               <TabsContent value="divs" className="h-full min-h-0 mt-0">
                 <DividendsTab symbolId={symbolId} onPickSymbol={onSymbolChange} />
+              </TabsContent>
+              <TabsContent value="invest" className="h-full min-h-0 mt-0">
+                <InvestTab onPickSymbol={onSymbolChange} onResult={setInvestData} />
               </TabsContent>
               <TabsContent value="settings" className="h-full min-h-0 mt-0">
                 <SettingsTab
