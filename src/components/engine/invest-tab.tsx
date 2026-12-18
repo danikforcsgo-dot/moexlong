@@ -33,7 +33,7 @@ import {
 import { RefreshCw, TrendingUp, Wallet } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-/* ─────────────────────── форматтеры ─────────────────────── */
+/* ─────────────────────────── форматтеры ─────────────────────────── */
 
 function fmtRub(v: number | null | undefined): string {
   if (v == null || !Number.isFinite(v)) return '—'
@@ -49,11 +49,11 @@ function fmtDate(ms: number | null | undefined): string {
 }
 const MONTHS_RU = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек']
 
-/* ─────────────────────── API-типы (клиентская копия) ───────────── */
+/* ─────────────────────────── API-типы (клиентская копия) ───────────── */
 
 type ApiResponse = InvestResult & { error?: string }
 
-/* ─────────────────────── мой портфель (localStorage) ──────────── */
+/* ─────────────────────────── мой портфель (localStorage) ──────────── */
 
 interface MyPosition {
   symbolId: string
@@ -76,7 +76,7 @@ function loadMyPositions(): MyPosition[] {
   }
 }
 
-/* ─────────────────────── графики (SVG) ────────────────────── */
+/* ─────────────────────────── графики (SVG) ────────────────────────── */
 
 function EquityChart({ equity, basketReturnPct }: { equity: InvestResult['equity']; basketReturnPct: number | null }) {
   const W = 640
@@ -199,7 +199,7 @@ function MonthlyHeatmap({ monthly }: { monthly: MonthlyCell[] }) {
   )
 }
 
-/* ─────────────────────── карточки статистики ──────────────── */
+/* ─────────────────────────── карточки статистики ──────────────────── */
 
 function StatCard({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: 'teal' | 'rose' | 'amber' | 'zinc' }) {
   const color =
@@ -212,7 +212,7 @@ function StatCard({ label, value, hint, tone }: { label: string; value: string; 
   )
 }
 
-/* ─────────────────────── поля формы ──────────────────────── */
+/* ─────────────────────────── поля формы ──────────────────────────── */
 
 function NumField({
   label,
@@ -264,7 +264,7 @@ function ToggleField({ label, value, onChange, hint }: { label: string; value: b
   )
 }
 
-/* ─────────────────────── основная вкладка ────────────────────── */
+/* ─────────────────────────── основная вкладка ────────────────────── */
 
 interface Props {
   onPickSymbol: (symbolId: string) => void
