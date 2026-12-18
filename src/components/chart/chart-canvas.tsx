@@ -39,6 +39,20 @@ export interface ChartEarnings {
   periodType: string;
 }
 
+/** Одна фактическая покупка/продажа инвест-системы усреднения
+ *  (lib/invest → вкладка «Инвест»): вход и доливки — зелёные треугольники
+ *  ПОД баром с чипом «Покупка/Долив», выход — розовый НАД баром.
+ *  `time` — unix ms бара исполнения (дневной бар, open 00:00 МСК);
+ *  маркер ставится на ПЕРВЫЙ бар этого дня в загруженной серии. */
+export interface ChartInvestMarker {
+  time: number;
+  /** entry = первичный вход, add = доливка (усреднение), exit = полный выход */
+  kind: 'entry' | 'add' | 'exit';
+  price: number;
+  /** подпись чипа на графике: «Покупка», «Долив 2», «Продажа · тейк»… */
+  label: string;
+}
+
 /* ────────────────────────── layout constants ────────────────────────── */
 
 const AXIS_W = 72; // reserved price-axis strip on the right (always)
@@ -304,6 +318,11 @@ export interface ChartCanvasProps {
    *  общей верхней чип-строке с дивидендами; ближайший будущий отчёт —
    *  пунктир в future-полосе с флагом даты (ниже дивидендного флага). */
   earnings?: ChartEarnings[];
+  /** Фактические покупки/продажи инвест-системы для ТЕКУЩЕЙ бумаги
+   *  (вкладка «Инвест» → page.tsx): входы и доливки — teal-треугольник
+   *  под баром + чип, выходы — rose-треугольник над баром + чип.
+   *  undefined = инвест-данные ещё не считались — маркеров просто нет. */
+  investMarkers?: ChartInvestMarker[];
   className?: string;
 }
 
@@ -479,6 +498,36 @@ export function ChartCanvas(props: ChartCanvasProps) {
     return { byBar, future };
   }, [bars, props.earnings]);
   const earnDataRef = useRef(earnData);
+
+  /* invest markers: покупки/доливки/выходы инвест-системы → бары. Покупка
+   * исполняется по open дневного бара, поэтому маркер ставится на первый
+   * бар соответствующего дня (на интрадае — на открытие сессии). Несколько
+   * событий одного дня (вход по open + тейк в тот же день) складываются
+   * в список и рисуются стопкой. Тот же identity-паттерн, что у divData. */
+  const investData = useMemo(() => {
+    const byBar = new Map<number, ChartInvestMarker[]>();
+    const list = props.investMarkers;
+    if (!list || list.length === 0 || bars.length === 0) return { byBar };
+    const dayKey = (ts: number): string => {
+      const p = mskParts(ts);
+      return `${p.year}-${two(p.mon + 1)}-${p.day}`;
+    };
+    const firstBarOfDay = new Map<string, number>();
+    for (let i = 0; i < bars.length; i++) {
+      const k = dayKey(bars[i].time);
+      if (!firstBarOfDay.has(k)) firstBarOfDay.set(k, i);
+    }
+    for (const m of list) {
+      if (!(m.time > 0) || !(m.price > 0)) continue;
+      const bi = firstBarOfDay.get(dayKey(m.time));
+      if (bi == null) continue; // день вне загруженного окна свечей
+      const arr = byBar.get(bi);
+      if (arr) arr.push(m);
+      else byBar.set(bi, [m]);
+    }
+    return { byBar };
+  }, [bars, props.investMarkers]);
+  const investDataRef = useRef(investData);
 
   /* hovered bar + nearest level inside the 0.15*ATR touch buffer */
   const hoverData = useMemo(() => {
@@ -1171,6 +1220,98 @@ export function ChartCanvas(props: ChartCanvasProps) {
       }
     }
 
+    /* 4e. invest markers (вкладка «Инвест» → page.tsx): где инвест-система
+     * усреднения фактически ПОКУПАЛА и ПРОДАВАЛА эту бумагу. Вход и доливки —
+     * teal-треугольник вверх ПОД минимумом бара (вход залитый, долив —
+     * контурный) + чип «Покупка/Долив N» под треугольником; выход —
+     * rose-треугольник вниз НАД максимумом бара + чип «Продажа · причина».
+     * Чипы живут в своей списке коллизий (не мешают дивидендным), стопкой
+     * на одном баре — вход по open и тейк того же дня. */
+    {
+      const inv = investDataRef.current;
+      if (inv.byBar.size > 0) {
+        const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
+        const invChip = (cx: number, cy: number, text: string, col: string): boolean => {
+          ctx.font = F10;
+          const tw = ctx.measureText(text).width;
+          const w = tw + 8;
+          const h = 13;
+          const lx = clamp(cx - w / 2, 2, plotRight - w - 2);
+          if (Number.isNaN(lx)) return false;
+          const rect = { x: lx, y: cy, w, h };
+          if (
+            placed.some(
+              (p) =>
+                rect.x < p.x + p.w + 3 &&
+                rect.x + rect.w + 3 > p.x &&
+                rect.y < p.y + p.h + 2 &&
+                rect.y + rect.h + 2 > p.y,
+            )
+          )
+            return false;
+          placed.push(rect);
+          ctx.beginPath();
+          ctx.roundRect(lx, cy, w, h, 3);
+          ctx.fillStyle = 'rgba(10,12,14,0.82)';
+          ctx.fill();
+          ctx.strokeStyle = rgba(col, 0.5);
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.fillStyle = rgba(col, 0.95);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(text, lx + w / 2, cy + h / 2 + 0.5);
+          return true;
+        };
+        for (const [bi, list] of inv.byBar) {
+          if (bi < i0 - 1 || bi > i1 + 1) continue;
+          const b = data[bi];
+          const x = xOf(bi);
+          if (x < -12 || x > plotRight + 12) continue;
+          let buysStack = 0;
+          let sellsStack = 0;
+          for (const m of list) {
+            if (m.kind === 'exit') {
+              // rose triangle-down ABOVE the bar high, chip above it
+              const y = yOf(b.high) - 9 - sellsStack * 15;
+              sellsStack++;
+              if (y < 8 || y > priceBottom + 8) continue;
+              ctx.beginPath();
+              ctx.moveTo(Math.round(x) + 0.5, Math.round(y) + 0.5 + 4);
+              ctx.lineTo(Math.round(x) + 0.5 + 4.5, Math.round(y) + 0.5 - 3);
+              ctx.lineTo(Math.round(x) + 0.5 - 4.5, Math.round(y) + 0.5 - 3);
+              ctx.closePath();
+              ctx.fillStyle = rgba(DOWN, 0.92);
+              ctx.fill();
+              invChip(x, y - 9 - 13, m.label, DOWN);
+            } else {
+              // teal triangle-up UNDER the bar low: filled for the entry,
+              // hollow for averaging adds (усреднение видно с первого взгляда)
+              const y = yOf(b.low) + 10 + buysStack * 15;
+              buysStack++;
+              if (y < -8 || y > priceBottom - 6) continue;
+              ctx.beginPath();
+              ctx.moveTo(Math.round(x) + 0.5, Math.round(y) + 0.5 - 4);
+              ctx.lineTo(Math.round(x) + 0.5 + 4.5, Math.round(y) + 0.5 + 3);
+              ctx.lineTo(Math.round(x) + 0.5 - 4.5, Math.round(y) + 0.5 + 3);
+              ctx.closePath();
+              if (m.kind === 'entry') {
+                ctx.fillStyle = rgba(UP, 0.95);
+                ctx.fill();
+              } else {
+                ctx.fillStyle = 'rgba(10,12,14,0.85)';
+                ctx.fill();
+                ctx.strokeStyle = rgba(UP, 0.95);
+                ctx.lineWidth = 1.4;
+                ctx.stroke();
+              }
+              invChip(x, y + 7, m.label, UP);
+            }
+          }
+        }
+      }
+    }
+
     /* 5. active levels + zone bands — TV-style: lines and zone boxes reach the
      *    right edge of the plot (into the future strip, up to the profile);
      *    with the profile hidden they span the whole plot area */
@@ -1774,6 +1915,7 @@ export function ChartCanvas(props: ChartCanvasProps) {
     derivedRef.current = derived;
     divDataRef.current = divData;
     earnDataRef.current = earnData;
+    investDataRef.current = investData;
     drawRef.current = draw;
     scheduleDraw();
     applyTooltipPos();
