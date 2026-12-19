@@ -18,8 +18,11 @@ db/*.db-journal
 db/*.db-wal
 db/*.db-shm
 
-# машинно-специфичные сертификаты (Russian Trusted CA ставится локально)
-certs/
+# сертификаты: публичный CA-бандл трекаем git'ом (иначе при восстановлении
+# песочницы из clone терялся Russian Trusted Root CA → T-Bank падал с
+# «self-signed certificate in certificate chain»), приватные — никогда.
+certs/*
+!certs/russian-trusted-ca.pem
 
 # логи
 dev.log
