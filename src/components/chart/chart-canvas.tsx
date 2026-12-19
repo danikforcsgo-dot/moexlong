@@ -40,7 +40,7 @@ export interface ChartEarnings {
 }
 
 /** Одна фактическая покупка/продажа инвест-системы усреднения
- *  (lib/invest → вкладка «Инвест»): вход и доливки — зелёные треугольники
+ *  (lib/invest → вкладка «Инвест»): вход и доливки — зелёные квадраты
  *  ПОД баром с чипом «Покупка/Долив», выход — розовый НАД баром.
  *  `time` — unix ms бара исполнения (дневной бар, open 00:00 МСК);
  *  маркер ставится на ПЕРВЫЙ бар этого дня в загруженной серии. */
@@ -319,8 +319,8 @@ export interface ChartCanvasProps {
    *  пунктир в future-полосе с флагом даты (ниже дивидендного флага). */
   earnings?: ChartEarnings[];
   /** Фактические покупки/продажи инвест-системы для ТЕКУЩЕЙ бумаги
-   *  (вкладка «Инвест» → page.tsx): входы и доливки — teal-треугольник
-   *  под баром + чип, выходы — rose-треугольник над баром + чип.
+   *  (вкладка «Инвест» → page.tsx): входы и доливки — teal-квадрат
+   *  под баром + чип, выходы — rose-квадрат над баром + чип.
    *  undefined = инвест-данные ещё не считались — маркеров просто нет. */
   investMarkers?: ChartInvestMarker[];
   className?: string;
@@ -1222,10 +1222,11 @@ export function ChartCanvas(props: ChartCanvasProps) {
 
     /* 4e. invest markers (вкладка «Инвест» → page.tsx): где инвест-система
      * усреднения фактически ПОКУПАЛА и ПРОДАВАЛА эту бумагу. Вход и доливки —
-     * teal-треугольник вверх ПОД минимумом бара (вход залитый, долив —
-     * контурный) + чип «Покупка/Долив N» под треугольником; выход —
-     * rose-треугольник вниз НАД максимумом бара + чип «Продажа · причина».
-     * Чипы живут в своей списке коллизий (не мешают дивидендным), стопкой
+     * teal-квадрат ПОД минимумом бара (вход залитый, долив —
+     * контурный) + чип «Покупка/Долив N» под квадратом; выход —
+     * rose-квадрат НАД максимумом бара + чип «Продажа · причина».
+     * Квадраты вместо треугольников (2026-12-20): треугольники сливались
+     * с МЕГА-ап маркером движка. Чипы живут в своей списке коллизий (не мешают дивидендным), стопкой
      * на одном баре — вход по open и тейк того же дня. */
     {
       const inv = investDataRef.current;
@@ -1272,38 +1273,28 @@ export function ChartCanvas(props: ChartCanvasProps) {
           let sellsStack = 0;
           for (const m of list) {
             if (m.kind === 'exit') {
-              // rose triangle-down ABOVE the bar high, chip above it
+              // rose square ABOVE the bar high, chip above it
               const y = yOf(b.high) - 9 - sellsStack * 15;
               sellsStack++;
               if (y < 8 || y > priceBottom + 8) continue;
-              ctx.beginPath();
-              ctx.moveTo(Math.round(x) + 0.5, Math.round(y) + 0.5 + 4);
-              ctx.lineTo(Math.round(x) + 0.5 + 4.5, Math.round(y) + 0.5 - 3);
-              ctx.lineTo(Math.round(x) + 0.5 - 4.5, Math.round(y) + 0.5 - 3);
-              ctx.closePath();
               ctx.fillStyle = rgba(DOWN, 0.92);
-              ctx.fill();
+              ctx.fillRect(Math.round(x) - 3, Math.round(y) - 3, 7, 7);
               invChip(x, y - 9 - 13, m.label, DOWN);
             } else {
-              // teal triangle-up UNDER the bar low: filled for the entry,
+              // teal square UNDER the bar low: filled for the entry,
               // hollow for averaging adds (усреднение видно с первого взгляда)
               const y = yOf(b.low) + 10 + buysStack * 15;
               buysStack++;
               if (y < -8 || y > priceBottom - 6) continue;
-              ctx.beginPath();
-              ctx.moveTo(Math.round(x) + 0.5, Math.round(y) + 0.5 - 4);
-              ctx.lineTo(Math.round(x) + 0.5 + 4.5, Math.round(y) + 0.5 + 3);
-              ctx.lineTo(Math.round(x) + 0.5 - 4.5, Math.round(y) + 0.5 + 3);
-              ctx.closePath();
               if (m.kind === 'entry') {
                 ctx.fillStyle = rgba(UP, 0.95);
-                ctx.fill();
+                ctx.fillRect(Math.round(x) - 3, Math.round(y) - 4, 7, 7);
               } else {
                 ctx.fillStyle = 'rgba(10,12,14,0.85)';
-                ctx.fill();
+                ctx.fillRect(Math.round(x) - 3, Math.round(y) - 4, 7, 7);
                 ctx.strokeStyle = rgba(UP, 0.95);
                 ctx.lineWidth = 1.4;
-                ctx.stroke();
+                ctx.strokeRect(Math.round(x) - 4, Math.round(y) - 5, 8, 8);
               }
               invChip(x, y + 7, m.label, UP);
             }
